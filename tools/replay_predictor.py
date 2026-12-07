@@ -14,6 +14,7 @@ Alignment with firmware (must match item-for-item to test the same algorithm):
   ETA = (target - current) / slope
 """
 
+import os
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
@@ -222,6 +223,7 @@ def main():
     axes[1].grid(alpha=0.3)
 
     fig.tight_layout()
+    os.makedirs("data", exist_ok=True)
     fig.savefig("data/replay_prediction.png", dpi=130)
     print("[ok] data/replay_prediction.png")
 
