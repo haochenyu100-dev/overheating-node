@@ -38,13 +38,13 @@ struct Comfort {
 // Dew-point classification (common ASHRAE 55 bands)
 //   < 10 C Dry | 10-16 Fresh | 16-20 Humid | 20-24 Stuffy | > 24 Oppressive
 static Comfort comfort_of(float t_c, float dew_c) {
-  if (isnan(t_c) || isnan(dew_c)) return {CF_UNKNOWN, "NO DATA", "无数据"};
-  if (t_c < 18.0f)        return {CF_COOL,       "COOL",   "偏冷"};
-  if (t_c >= 29.5f)       return {CF_HOT,        "HOT",    "炎热"};
-  if (t_c >= 27.0f)       return {CF_WARM,       "WARM",   "偏热"};
-  if (dew_c >= 24.0f)     return {CF_OPPRESSIVE, "SAGGY",  "极其闷热"};
-  if (dew_c >= 20.0f)     return {CF_STUFFY,     "STUFFY", "闷热"};
-  if (dew_c >= 16.0f)     return {CF_HUMID,      "HUMID",  "潮湿"};
-  if (dew_c >= 10.0f)     return {CF_FRESH,      "FRESH",  "干爽"};
-  return {CF_DRY, "DRY", "干燥"};
+  if (isnan(t_c) || isnan(dew_c)) return {CF_UNKNOWN, "NO DATA", "No Data"};
+  if (t_c < 18.0f)        return {CF_COOL,       "COOL",   "Cool"};
+  if (t_c >= 29.5f)       return {CF_HOT,        "HOT",    "Hot"};
+  if (t_c >= 27.0f)       return {CF_WARM,       "WARM",   "Warm"};
+  if (dew_c >= 24.0f)     return {CF_OPPRESSIVE, "SAGGY",  "Oppressive"};
+  if (dew_c >= 20.0f)     return {CF_STUFFY,     "STUFFY", "Muggy"};
+  if (dew_c >= 16.0f)     return {CF_HUMID,      "HUMID",  "Humid"};
+  if (dew_c >= 10.0f)     return {CF_FRESH,      "FRESH",  "Fresh"};
+  return {CF_DRY, "DRY", "Dry"};
 }

@@ -101,7 +101,7 @@ def main() -> None:
                  fontsize=11, y=1.02)
     fig.tight_layout()
     fig.savefig(OUT, dpi=200, bbox_inches="tight")
-    print(f"[ok] {OUT}  (device {len(dtemp)} 点 / cloud {len(ctemp)} 条)")
+    print(f"[ok] {OUT}  (device {len(dtemp)} pts / cloud {len(ctemp)} msgs)")
 
 
 if __name__ == "__main__":

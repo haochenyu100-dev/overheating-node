@@ -199,7 +199,7 @@ def main():
         if tc is not None and fire_t is not None:
             rows.append(
                 dict(
-                    case="真实 杯水降温(翻转)",
+                    case="Real cup cooling (inverted)",
                     tc=tc,
                     warn=fire_t,
                     lead=tc - fire_t,
@@ -211,9 +211,9 @@ def main():
         axes[1].plot(
             trel, [np.nan if e is None else e for _, _, _, e in trace], lw=1.2, ls="--"
         )
-        print(f"[real] 真实曲线：{len(Traw)} 点（峰值后），降到 60C 用 {tc}，预警 {fire_t}")
+        print(f"[real] Real curve: {len(Traw)} pts (post-peak), cooled to 60C in {tc}, warned at {fire_t}")
     except Exception as e:  # Do not fail the whole experiment if data file is missing
-        print(f"[real] 跳过真实曲线：{e}")
+        print(f"[real] Skipped real curve: {e}")
 
     axes[1].axhline(10, color="r", ls="--", lw=1)
     axes[1].set_title("Predictor ETA (red = 10 min trigger)")
@@ -226,7 +226,7 @@ def main():
     print("[ok] data/replay_prediction.png")
 
     # --- Summary table ---
-    print("\n| 场景 | 真实越线(min) | 首次预警(min) | 提前量(min) | 预警时预测ETA | 实际剩余 | ETA误差 |")
+    print("\n| Scenario | True Crossing (min) | First Warn (min) | Lead Time (min) | Pred ETA at Warn | Actual Rem | ETA Error |")
     print("|---|---|---|---|---|---|---|")
     for r in rows:
         f = lambda v: "--" if v is None else f"{v:.1f}"
@@ -236,7 +236,7 @@ def main():
         )
 
     # --- Horizon sweep (tau=60, realistic room scale) ---
-    print("\n| 预测视野 H | 提前量(min) | 预警时 ETA 误差(min) |")
+    print("\n| Horizon H | Lead Time (min) | ETA Error at Warn (min) |")
     print("|---|---|---|")
     t60, T60 = rc_curve(60, 120)
     tc60 = crossing_time(t60, T60, target)
@@ -248,11 +248,11 @@ def main():
             print(f"| {H} min | {tc60-fire_t:.1f} | {fire_eta-(tc60-fire_t):+.1f} |")
 
     # --- Warmup guard: check for false alarms before window fills ---
-    print("\n| τ=30 场景 | 首次预警(min) | 提前量(min) | ETA误差(min) |")
+    print("\n| tau=30 Scenario | First Warn (min) | Lead Time (min) | ETA Error (min) |")
     print("|---|---|---|---|")
     t30, T30 = rc_curve(30, 72)
     tc30 = crossing_time(t30, T30, target)
-    for label, ms in (("无预热保护(min_span=0)", 0.0), ("预热 5 min", 5.0)):
+    for label, ms in (("No warmup guard (min_span=0)", 0.0), ("5 min warmup", 5.0)):
         fire_t, fire_eta, _ = replay(t30, T30, target, horizon=10, min_span=ms)
         if fire_t is None:
             print(f"| {label} | -- | -- | -- |")
@@ -262,16 +262,16 @@ def main():
             )
 
     # --- Min-slope sweep: verify large-tau (realistic room) is not silenced ---
-    print("\n| 最低斜率门槛 (°C/min) | τ=120 是否预警 | 提前量(min) | ETA误差(min) |")
+    print("\n| Min Slope Thresh (°C/min) | tau=120 Warned? | Lead Time (min) | ETA Error (min) |")
     print("|---|---|---|---|")
     t120, T120 = rc_curve(120, 2.4 * 120)
     tc120 = crossing_time(t120, T120, target)
     for ms in (0.05, 0.02, 0.01, 0.005):
         fire_t, fire_eta, _ = replay(t120, T120, target, horizon=10, min_slope=ms)
         if fire_t is None:
-            print(f"| {ms:.3f} | 否（漏报） | -- | -- |")
+            print(f"| {ms:.3f} | No (missed) | -- | -- |")
         else:
-            print(f"| {ms:.3f} | 是 | {tc120-fire_t:.1f} | {fire_eta-(tc120-fire_t):+.1f} |")
+            print(f"| {ms:.3f} | Yes | {tc120-fire_t:.1f} | {fire_eta-(tc120-fire_t):+.1f} |")
 
 
 if __name__ == "__main__":

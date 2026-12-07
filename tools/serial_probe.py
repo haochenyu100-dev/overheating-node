@@ -18,14 +18,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", default="COM7")
     ap.add_argument("--seconds", type=float, default=15.0)
-    ap.add_argument("--reset", action="store_true", help="先复位板子再抓（能看到启动日志）")
+    ap.add_argument("--reset", action="store_true", help="Reset board before capturing (shows boot logs)")
     args = ap.parse_args()
 
     try:
         ser = serial.Serial(args.port, 115200, timeout=0.2)
     except serial.SerialException as e:
-        print(f"[error] 打不开 {args.port}：{e}")
-        print("        是不是 VS Code 的串口监视器还开着？关掉再试。")
+        print(f"[error] Cannot open {args.port}: {e}")
+        print("        Is the VS Code Serial Monitor still open? Close it and try again.")
         return 1
 
     if args.reset:
@@ -50,7 +50,7 @@ def main() -> int:
         pass
     finally:
         ser.close()
-    print(f"--- {n} 行 / {args.seconds:.0f} s ---")
+    print(f"--- {n} lines / {args.seconds:.0f} s ---")
     return 0
 
 

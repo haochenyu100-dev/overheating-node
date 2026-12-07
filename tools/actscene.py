@@ -22,7 +22,7 @@ def main():
     send("T"); pump(1)          # Simulate wiring: drive actual output pins
     send("F"); pump(1)          # Fan AUTO
     send("H"); pump(1)          # Dehumidifier AUTO
-    print("已开模拟 + 风扇/除湿机 AUTO + 模拟接线\n")
+    print("Simulation enabled + Fan/Dehumidifier AUTO + Wiring simulated\n")
 
     events, last_mode, alarm_seen = [], None, False
     t0 = time.time()
@@ -48,13 +48,13 @@ def main():
             last_mode = mode
         if mode == "ALARM" and not alarm_seen:
             alarm_seen = True
-            print("  --> 进入 ALARM，尝试把风扇强制关掉（应被拒绝）")
+            print("  --> Entered ALARM, attempting to force fan OFF (should be rejected)")
             send("F"); send("F")           # AUTO -> ON -> OFF
             r = pump(1.5)
             for ln in r:
                 if "[act]" in ln: print("      " + ln)
         time.sleep(1)
-    print("\n=== 关键事件 ===")
+    print("\n=== Key Events ===")
     for e in events[:40]:
         print(" ", e)
     ser.close()

@@ -192,9 +192,9 @@ static void i2c_bus_idle_report() {
   pinMode(g_sda, INPUT);
   pinMode(g_scl, INPUT);
 
-  Serial.printf("[wire] 外部上拉(关内部上拉): SDA=%d SCL=%d  1=模块侧有上拉/已通电\n", s_ext, c_ext);
-  Serial.printf("[wire] 内部上拉空闲        : SDA=%d SCL=%d  期望 1,1\n", sda, scl);
-  Serial.printf("[wire] 互短检测 SDA/SCL   : %d/%d       期望 1,1（0=两线短接或同行）\n",
+  Serial.printf("[wire] ext pull-up (int off): SDA=%d SCL=%d  1=pull-up/powered on module\n", s_ext, c_ext);
+  Serial.printf("[wire] int pull-up idle      : SDA=%d SCL=%d  expect 1,1\n", sda, scl);
+  Serial.printf("[wire] short check SDA/SCL   : %d/%d       expect 1,1 (0=shorted or same row)\n",
                 scl_follow, sda_follow);
 
   i2c_begin();
@@ -207,19 +207,19 @@ static void i2c_scan() {
 
   if (!n) {
     // Most subtle wiring mistake: SDA/SCL swapped. Pull-ups are fine, no shorts, idle 1/1, yet zero ACKs.
-    Serial.printf("[i2c] 无应答，试着对调 SDA/SCL 重扫 (SDA=G%d SCL=G%d)\n", g_scl, g_sda);
+    Serial.printf("[i2c] no ACK, retrying with swapped SDA/SCL (SDA=G%d SCL=G%d)\n", g_scl, g_sda);
     int t = g_sda; g_sda = g_scl; g_scl = t;
     i2c_begin();
     n = i2c_scan_raw();
     if (n) {
-      Serial.println("[i2c] *** 确认 SDA/SCL 接反，本次运行已自动对调 ***");
+      Serial.println("[i2c] *** confirmed SDA/SCL swapped, auto-swapped for this session ***");
     } else {
       t = g_sda; g_sda = g_scl; g_scl = t;
       i2c_begin();
-      Serial.println("       没有发现任何器件");
-      Serial.println("       依次排查：1) 模块 VCC 是否真有 3.3V  2) GND 是否共地");
-      Serial.println("                 3) SDA/SCL 是否插实、是否插错行");
-      Serial.println("                 4) 面包板电源轨左右两段是断开的，别只给一边供电");
+      Serial.println("       no I2C devices found");
+      Serial.println("       check: 1) module VCC has 3.3V  2) common GND");
+      Serial.println("              3) SDA/SCL seated firmly and on the right rows");
+      Serial.println("              4) breadboard power rails are split in the middle; power both halves");
     }
   }
 }
@@ -244,9 +244,9 @@ static void init_sht4() {
         Serial.printf("[ OK ] AHT20  SN=%s\n", st.sht_sn);
         return;
       }
-      Serial.println("[FAIL] AHT20 在 0x38 但读数为空（CRC/总线问题）");
+      Serial.println("[FAIL] AHT20 at 0x38 but empty reading (CRC/bus issue)");
     } else {
-      Serial.println("[FAIL] AHT20 在 0x38 但 begin() 失败");
+      Serial.println("[FAIL] AHT20 at 0x38 but begin() failed");
     }
   }
 
@@ -254,7 +254,7 @@ static void init_sht4() {
   if (!sht4.begin(&Wire)) {
     g_air_kind = 0;
     st.sht_ok  = false;
-    Serial.println("[FAIL] 空气温湿度传感器无响应（AHT20 0x38 / SHT40 0x44 都没答）");
+    Serial.println("[FAIL] air temp/RH sensor no response (neither AHT20 0x38 nor SHT40 0x44)");
     return;
   }
   sht4.setPrecision(SHT4X_HIGH_PRECISION);
@@ -266,7 +266,7 @@ static void init_sht4() {
   if (!got) {
     g_air_kind = 0;
     st.sht_ok  = false;
-    Serial.println("[FAIL] SHT40 初始化成功但读数为空（CRC/总线问题）");
+    Serial.println("[FAIL] SHT40 initialized but empty reading (CRC/bus issue)");
     return;
   }
   snprintf(st.sht_sn, sizeof(st.sht_sn), "%.2fC/%.1f%%", te.temperature, he.relative_humidity);
@@ -280,7 +280,7 @@ static void init_bh1750() {
   uint8_t addr = i2c_present(0x23) ? 0x23 : (i2c_present(0x5C) ? 0x5C : 0x00);
   if (!addr) {
     st.bh_ok = false;
-    Serial.println("[FAIL] BH1750 无响应（0x23/0x5C）");
+    Serial.println("[FAIL] BH1750 no response (0x23/0x5C)");
     return;
   }
   st.bh_ok = bh.begin(BH1750::CONTINUOUS_HIGH_RES_MODE, addr, &Wire);
@@ -307,14 +307,14 @@ static void ds18b20_bus_report() {
 
   bool presence = ow_presence(pin);   // Reset pulse, ~1 ms
 
-  Serial.printf("[1-wire] 外部上拉=%d 空闲=%d 存在脉冲=%s\n", ext_pull, idle,
-                presence ? "有" : "无");
+  Serial.printf("[1-wire] ext_pull=%d idle=%d presence=%s\n", ext_pull, idle,
+                presence ? "yes" : "no");
   if (ext_pull == 0)
-    Serial.println("         DQ 关掉内部上拉后是低电平：10k 上拉没接上，或接到了 GND");
+    Serial.println("         DQ is LOW with internal pull-up off: missing 10k pull-up or shorted to GND");
   else if (idle == 0)
-    Serial.println("         空闲被拉到 0：VCC/GND 接反，或 DQ 与 GND 短接");
+    Serial.println("         idle pulled LOW: VCC/GND reversed, or DQ shorted to GND");
   else if (!presence)
-    Serial.println("         总线电平正常但没有器件应答：探头没供电 / DQ 没插到 G6 / 探头损坏");
+    Serial.println("         bus level OK but no device ACK: probe unpowered / DQ not on G6 / probe faulty");
 }
 
 // Probe pin is determined at init: defaults to G6, auto-tries other pins if unrecognized.
@@ -352,7 +352,7 @@ static void init_ds18b20() {
       if (ds_try_pin(pin)) {
         g_ds_pin = pin;
         found    = true;
-        Serial.printf("[ds] 自动识别：探头在 G%d\n", g_ds_pin);
+        Serial.printf("[ds] auto-detected: probe on G%d\n", g_ds_pin);
       }
     }
   }
@@ -364,8 +364,8 @@ static void init_ds18b20() {
     static bool warned = false;
     if (!warned) {
       warned = true;
-      Serial.println("[FAIL] DS18B20 未发现（G6 上 10k 上拉到 3V3 了吗？探头接了吗？）");
-      Serial.println("       之后每 10 s 静默轮询一个候选脚，插上会自动认出来");
+      Serial.println("[FAIL] DS18B20 not found (10k pull-up to 3V3 on G6? probe connected?)");
+      Serial.println("       will silently poll one candidate pin every 10 s; auto-detects when plugged");
     }
     i2c_begin();                      // Restore I2C after touching other pins during scan
     return;
@@ -378,13 +378,13 @@ static void init_ds18b20() {
     snprintf(st.ds_rom, sizeof(st.ds_rom), "%02X%02X%02X%02X", rom[0], rom[1], rom[2], rom[3]);
   }
   i2c_begin();                        // Restore I2C (1-Wire touched another pin)
-  Serial.printf("[ OK ] DS18B20 数量=1 首颗ROM=%s 引脚=G%d\n", st.ds_rom, g_ds_pin);
+  Serial.printf("[ OK ] DS18B20 count=1 first_ROM=%s pin=G%d\n", st.ds_rom, g_ds_pin);
 }
 
 static void init_oled() {
   st.oled_ok = i2c_present(0x3C) || i2c_present(0x3D);
   if (!st.oled_ok) {
-    Serial.println("[FAIL] OLED 无响应（0x3C/0x3D）");
+    Serial.println("[FAIL] OLED no response (0x3C/0x3D)");
     return;
   }
   oled.begin();
@@ -427,7 +427,7 @@ static void read_sht4() {
     t_sht = NAN;
     rh    = NAN;
     st.sht_ok = false;              // Let the 10 s retry logic re-initialize
-    Serial.println("[air] 连续 3 次读不到，判定失联（不再显示旧值）");
+    Serial.println("[air] 3 consecutive read failures, marked offline (clearing stale value)");
   }
 }
 
@@ -441,7 +441,7 @@ static void read_bh1750() {
   } else if (++g_lux_fail >= 3) {
     lux = NAN;
     st.bh_ok = false;
-    Serial.println("[lux] 连续 3 次读不到，判定失联");
+    Serial.println("[lux] 3 consecutive read failures, marked offline");
   }
 }
 
@@ -455,7 +455,7 @@ static void read_bmp280() {
   } else if (++g_bmp_fail >= 3) {
     p_pa = NAN;
     bmp_ready = false;
-    Serial.println("[bmp] 连续 3 次读不到，气压显示 --");
+    Serial.println("[bmp] 3 consecutive read failures, pressure shown as --");
   }
 }
 
@@ -493,28 +493,28 @@ static void read_ds18b20() {
       if (millis() - g_ds_log_ms >= 10000) {
         g_ds_log_ms = millis();
         uint32_t tot = g_ds_ok_total + g_ds_bad_total;
-        Serial.printf("[ds] t=%.2f C 同值=%d 链路=%lu/%lu (%.0f%%)",
+        Serial.printf("[ds] t=%.2f C same=%d link=%lu/%lu (%.0f%%)",
                       (double)t, g_ds_same, (unsigned long)g_ds_ok_total,
                       (unsigned long)tot, tot ? 100.0 * g_ds_ok_total / tot : 0.0);
         // Note: in still air, readings often stay identical for >10 min (common at 12-bit resolution),
         // so threshold is ~15 min. Earlier 2 min threshold caused constant false "stalled" alerts in a quiet room.
         if (g_ds_same > 900)
-          Serial.print("  <- 15 min 没变过：传感器可能已停摆");
+          Serial.print("  <- unchanged for 15 min: sensor may be stalled");
         Serial.println();
       }
     } else {
       g_ds_bad_total++;
       if (g_ds_bad_total % 5 == 1)
-        Serial.printf("[ds] 读取失败 #%lu 环节=%d (1=复位 2=读前复位 3=CRC 4=数据无效)\n",
+        Serial.printf("[ds] read fail #%lu stage=%d (1=reset 2=pre-read-reset 3=CRC 4=invalid-data)\n",
                       (unsigned long)g_ds_bad_total, g_ds_err);
       if (++g_ds_fail >= 3) {
         t_ds = NAN;
         if (g_ds_fail == 3)
-          Serial.println("[ds] 连续 3 次读不到，判定失联（线松了 / 缺 10k 上拉 / 探头坏了）");
+          Serial.println("[ds] 3 consecutive read failures, marked offline (loose wire / missing 10k pull-up / bad probe)");
       }
       if (g_ds_fail >= 10 && millis() - g_ds_reinit_ms > 60000) {
         g_ds_reinit_ms = millis();
-        Serial.println("[ds] 连续失败 10 次，重建总线状态");
+        Serial.println("[ds] 10 consecutive failures, reinitializing bus");
         init_ds18b20();
         g_ds_fail = 0;
       }
@@ -575,7 +575,7 @@ static void update_failsafe(float t_air) {
     if (g_air_fail_since == 0) {
       g_air_fail_since = now;
     } else if (g_mode != MODE_FAIL && now - g_air_fail_since >= AIR_FAIL_MS) {
-      Serial.printf("[fail] 空气通道 %.0f s 无有效读数 -> 进入失效安全态\n",
+      Serial.printf("[fail] air channel no valid reading for %.0f s -> entering fail-safe\n",
                     (double)((now - g_air_fail_since) / 1000UL));
       g_mode        = MODE_FAIL;
       g_pending     = MODE_FAIL;
@@ -583,7 +583,7 @@ static void update_failsafe(float t_air) {
     }
   } else {
     if (g_mode == MODE_FAIL) {
-      Serial.println("[fail] 空气通道恢复 -> 回到 NORMAL（阈值判断重新开始）");
+      Serial.println("[fail] air channel recovered -> back to NORMAL (threshold evaluation resumed)");
       g_mode     = MODE_NORMAL;
       g_pending  = MODE_NORMAL;
       g_state_ms = now;
@@ -639,14 +639,14 @@ static void wdt_setup() {
   // IDF5: reconfigure if already initialized, otherwise init; trying both is simplest
   if (esp_task_wdt_init(&cfg) != ESP_OK) esp_task_wdt_reconfigure(&cfg);
   esp_task_wdt_add(NULL);          // Subscribe current task (loop task)
-  Serial.printf("[wdt] 看门狗已启用：%d s 未喂狗即复位\n", WDT_TIMEOUT_MS / 1000);
+  Serial.printf("[wdt] watchdog enabled: resets if unfed for %d s\n", WDT_TIMEOUT_MS / 1000);
 }
 
 // Diagnostic commands (pin/sample-point sweeps) block for seconds to tens of seconds, stalling sampling/alarms.
 // Allowed only within the boot window to prevent accidentally halting a live monitoring node.
 static bool diag_allowed() {
   if (millis() <= 300000UL) return true;
-  Serial.println("[diag] 诊断命令只在开机 5 分钟内可用（它们会阻塞采样）。需要排障请重启后立刻按。");
+  Serial.println("[diag] diagnostic commands only available within 5 min of boot (they block sampling); reboot to run");
   return false;
 }
 
@@ -945,12 +945,12 @@ static void button_service() {
   } else if (down && g_btn_down && !g_btn_long_fired && now - g_btn_ms >= 3000) {
     g_btn_long_fired = true;                       // Reached 3 s: toggle mute
     g_mute = !g_mute;
-    Serial.printf("[btn] 长按 -> %s\n", g_mute ? "静音" : "恢复报警声");
+    Serial.printf("[btn] long press -> %s\n", g_mute ? "MUTED" : "UNMUTED");
   } else if (!down && g_btn_down) {                // Release edge
     g_btn_down = false;
     if (!g_btn_long_fired && now - g_btn_ms >= 30) {
       g_view = (g_view == VIEW_AIR) ? VIEW_CONTACT : VIEW_AIR;
-      Serial.printf("[btn] 短按 -> %s 视图\n", g_view == VIEW_AIR ? "空气" : "接触(DS18B20)");
+      Serial.printf("[btn] short press -> %s view\n", g_view == VIEW_AIR ? "AIR" : "CONTACT(DS18B20)");
     }
   }
 }
@@ -1039,7 +1039,7 @@ static void handle_root() {
 
 static void handle_mute() {
   g_mute = !g_mute;
-  Serial.printf("[web] 蜂鸣器 -> %s\n", g_mute ? "静音" : "恢复");
+  Serial.printf("[web] buzzer -> %s\n", g_mute ? "MUTED" : "UNMUTED");
   http.send(200, "application/json", g_mute ? "{\"mute\":true}" : "{\"mute\":false}");
 }
 
@@ -1071,16 +1071,16 @@ static void wire_transaction_test(int pin) {
 
   uint8_t rom[8] = {0};
   bool pres = ow_reset(pin);
-  Serial.printf("[tx] G%d reset=%s\n", pin, pres ? "有存在脉冲" : "无存在脉冲");
+  Serial.printf("[tx] G%d reset=%s\n", pin, pres ? "presence" : "no-presence");
   bool crc_ok = ow_read_rom(pin, rom);
   Serial.printf("[tx] ROM = %02X %02X %02X %02X %02X %02X %02X %02X  CRC=%s\n",
                 rom[0], rom[1], rom[2], rom[3], rom[4], rom[5], rom[6], rom[7],
                 crc_ok ? "OK" : "FAIL");
-  if (rom[0] != 0x28) Serial.println("[tx] 首字节不是 0x28（DS18B20 家族码），可能不是这颗器件");
-  if (!crc_ok) { Serial.println("[tx] 结论：没有可信器件"); return; }
+  if (rom[0] != 0x28) Serial.println("[tx] first byte != 0x28 (DS18B20 family code); may not be DS18B20");
+  if (!crc_ok) { Serial.println("[tx] verdict: no valid device"); return; }
   float t = NAN;
   bool ok = ds_lib_read_temp(pin, t);
-  Serial.printf("[tx] 温度读取=%s  t=%.2f C\n", ok ? "OK" : "FAIL", ok ? t : 0.0f);
+  Serial.printf("[tx] temp read=%s  t=%.2f C\n", ok ? "OK" : "FAIL", ok ? t : 0.0f);
 }
 
 // Full-pin scan: identifies where DQ might have been misplugged.
@@ -1095,7 +1095,7 @@ static void wire_scan_all() {
   // disconnecting AHT20/OLED and potentially hanging reads until WDT resets the board.
   static const int pins[] = {1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14,
                              15, 16, 17, 18, 21, 38, 39, 40, 41, 42, 45, 46, 47, 48};
-  Serial.println("[scan] 逐脚探测 1-Wire（presence=0 才表示有器件应答）");
+  Serial.println("[scan] probing 1-Wire pin by pin (presence=0 indicates device ACK)");
   for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); i++) {
     // Feed WDT on each pin. esp_task_wdt_delete(NULL) does not reliably unsubscribe;
     // keep WDT active and feed it incrementally during long tasks to avoid false resets.
@@ -1116,8 +1116,8 @@ static void wire_scan_all() {
 
     if (ext == 1 || pres == 0) {
       Serial.printf("[scan] G%-2d ext=%d presence=%d", pin, ext, pres);
-      if (pres == 0) Serial.print("  <== 有器件应答");
-      else if (ext == 1) Serial.print("  (有外部上拉)");
+      if (pres == 0) Serial.print("  <== device ACK");
+      else if (ext == 1) Serial.print("  (ext pull-up)");
       Serial.println();
     }
     pinMode(pin, INPUT);
@@ -1131,7 +1131,7 @@ static void wire_scan_all() {
   pinMode(PIN_LED_R,    OUTPUT); digitalWrite(PIN_LED_R, LOW);
   pinMode(PIN_LED_G,    OUTPUT); digitalWrite(PIN_LED_G, LOW);
   i2c_begin();          // Restore I2C after scan, otherwise OLED and sensors go dark
-  Serial.println("[scan] done, I2C restored, BTN/LED/BUZZER 已还原");
+  Serial.println("[scan] done, I2C restored, BTN/LED/BUZZER restored");
 }
 
 // ---------------------------------------------------------------------------
@@ -1173,7 +1173,7 @@ void setup() {
   digitalWrite(PIN_LED_G, LOW);
 
   Serial.println();
-  Serial.println("====  OVERHEAT NODE · 过热预警节点  ====");
+  Serial.println("====  OVERHEAT NODE · Thermal Pre-Warning Node  ====");
   Serial.printf("chip  : %s rev%d cores=%d\n", ESP.getChipModel(), ESP.getChipRevision(), ESP.getChipCores());
   Serial.printf("flash : %lu MB\n", (unsigned long)(ESP.getFlashChipSize() / 1048576));
   Serial.printf("psram : %lu MB (free %lu)\n", (unsigned long)(ESP.getPsramSize() / 1048576),
@@ -1186,15 +1186,15 @@ void setup() {
   init_sht4();
   init_bh1750();
   bmp_ready = bmp280_init(&Wire);
-  Serial.printf("[%s] BMP280/BME280 气压计 0x77\n", bmp_ready ? " OK " : "FAIL");
+  Serial.printf("[%s] BMP280/BME280 barometer 0x77\n", bmp_ready ? " OK " : "FAIL");
   ds18b20_bus_report();
   init_ds18b20();
   init_oled();
   if (logger_begin(g_fw_info.c_str())) {
-    Serial.printf("[ OK ] LittleFS 日志 -> /log/b%04lu.csv", (unsigned long)g_log_n);
+    Serial.printf("[ OK ] LittleFS log -> /log/b%04lu.csv", (unsigned long)g_log_n);
     Serial.println();
   }
-  else                Serial.println("[FAIL] LittleFS 挂载失败（掉电后重启一次试试）");
+  else                Serial.println("[FAIL] LittleFS mount failed (try power-cycling once)");
 
   // Buzzer confirmed working (active, active-high). Skip boot beep when muted.
   if (!g_mute) { buzz_write(true); delay(80); buzz_write(false); }
@@ -1204,10 +1204,10 @@ void setup() {
   WiFi.mode(WIFI_AP);
   g_ap_on = WiFi.softAP(AP_SSID, AP_PASS);
   if (g_ap_on) {
-    Serial.printf("[wifi] 热点 \"%s\" 密码 %s -> http://%s\n",
+    Serial.printf("[wifi] AP \"%s\" pass %s -> http://%s\n",
                   AP_SSID, AP_PASS, WiFi.softAPIP().toString().c_str());
   } else {
-    Serial.println("[wifi] 热点启动失败（不影响本地采集）");
+    Serial.println("[wifi] AP start failed (local sampling unaffected)");
   }
   // Cloud uplink: router STA (optional) + MQTT. Placed after AP setup so switching to AP_STA preserves the AP.
   // Missing secrets.h / wrong WiFi / no internet -> only "cloud offline", local loop runs normally.
@@ -1259,13 +1259,13 @@ void setup() {
     g_sim_on = !g_sim_on;
     g_pred.reset();
     g_pred_active = false;
-    Serial.printf("[sim] %s（来自网页演示栏，预测窗口已清空）\n",
-                  g_sim_on ? "ON  开始用模拟数据" : "OFF 回到真实传感器");
+    Serial.printf("[sim] %s (via web demo bar, prediction window cleared)\n",
+                  g_sim_on ? "ON  using simulated data" : "OFF back to real sensors");
     http.send(200, "application/json", g_sim_on ? "{\"sim\":true}" : "{\"sim\":false}");
   });
   http.on("/demo/fail", [](){                       // Offline demo: toggle air-channel fault injection (same as serial 'z')
     g_air_inject_fail = !g_air_inject_fail;
-    Serial.printf("[test] 空气通道故障注入 %s（来自网页演示栏，30 s 后应进入 FAIL）\n",
+    Serial.printf("[test] air channel fault injection %s (via web demo bar, FAIL expected in 30 s)\n",
                   g_air_inject_fail ? "ON" : "OFF");
     http.send(200, "application/json", g_air_inject_fail ? "{\"inj\":true}" : "{\"inj\":false}");
   });
@@ -1282,10 +1282,10 @@ void setup() {
 
   // ---- Summary ----
   int ok = st.sht_ok + st.bh_ok + st.ds_ok + st.oled_ok;
-  Serial.printf("----\n%d / 4 器件通过\n", ok);
-  if (ok == 4) Serial.println("全部就绪，进入循环读数。");
-  else         Serial.println("有器件未通过：循环里会每 5 秒重试一次（支持热插拔）。");
-  Serial.printf("阈值：WARN >= %.1f C，ALARM >= %.1f C，驻留 %d ms\n",
+  Serial.printf("----\n%d / 4 devices passed\n", ok);
+  if (ok == 4) Serial.println("All ready, entering sampling loop.");
+  else         Serial.println("Some devices failed: will retry every 5 s in loop (hot-plug supported).");
+  Serial.printf("Thresholds: WARN >= %.1f C, ALARM >= %.1f C, dwell %d ms\n",
                 (double)TH_WARN_ON, (double)TH_ALARM_ON, DWELL_MS);
   Serial.println("-----------------------------------------------");
 
@@ -1303,7 +1303,7 @@ static void mem_service() {
   g_mem_ms = now;
   uint32_t free_heap = ESP.getFreeHeap();
   uint32_t max_blk   = ESP.getMaxAllocHeap();
-  Serial.printf("[mem] 空闲堆=%u 最低水位=%u 最大连续块=%u 碎片=%u%% 运行=%lus\n",
+  Serial.printf("[mem] free_heap=%u min_free=%u max_block=%u frag=%u%% uptime=%lus\n",
                 (unsigned)free_heap, (unsigned)ESP.getMinFreeHeap(), (unsigned)max_blk,
                 (unsigned)(free_heap ? (100UL - (100UL * max_blk) / free_heap) : 0),
                 (unsigned long)(now / 1000UL));
@@ -1325,32 +1325,32 @@ void loop() {
       // to report "ETA 8.2 min to 27.0 C" — a misleading false pre-warning from stale data.
       g_pred.reset();
       g_pred_active = false;
-      Serial.printf("[sim] %s", g_sim_on ? "ON  开始用模拟数据" : "OFF 回到真实传感器");
+      Serial.printf("[sim] %s", g_sim_on ? "ON  using simulated data" : "OFF back to real sensors");
       Serial.println();
-      Serial.println("[pred] 窗口已清空（换了数据源，旧斜率不再可信）");
+      Serial.println("[pred] window cleared (data source changed, old slope invalid)");
     } else if (c == 'm' || c == 'M') {
       g_mute = !g_mute;
-      Serial.printf("[buzz] %s", g_mute ? "静音" : "恢复报警声");
+      Serial.printf("[buzz] %s", g_mute ? "MUTED" : "UNMUTED");
       Serial.println();
     } else if (c == 'z' || c == 'Z') {
       // Fail-safe self-test: force air_temp() to return NAN, equivalent to unplugging AHT20.
       // After 30 s, should see [fail] enter fail-safe state, FAIL on screen, red LED 2.5 Hz, double short beep.
       g_air_inject_fail = !g_air_inject_fail;
-      Serial.printf("[test] 空气通道故障注入 %s（30 s 后应进入 FAIL）\n",
+      Serial.printf("[test] air channel fault injection %s (FAIL expected in 30 s)\n",
                     g_air_inject_fail ? "ON" : "OFF");
     } else if (c == 'w' || c == 'W') {
       // Watchdog self-test: intentionally block 25 s (>20 s timeout); board should auto-reset,
       // and boot banner reset= should show the reason (TASK_WDT / INT_WDT / PANIC, etc.).
-      Serial.printf("[test] 故意阻塞 25 s，看门狗应在 %d s 后复位整块板\n", WDT_TIMEOUT_MS / 1000);
+      Serial.printf("[test] blocking 25 s intentionally; watchdog should reset board after %d s\n", WDT_TIMEOUT_MS / 1000);
       Serial.flush();
       delay(25000);
-      Serial.println("[test] 没被复位——说明看门狗没生效！");
+      Serial.println("[test] not reset -- watchdog did not trigger!");
     } else if (c == '1') {
       g_sim_src.period_ms = 300000;   // 5-min cycle: fast verification of state machine / LEDs / buzzer
-      Serial.println("[sim] 周期 -> 5 min（快速，用于状态机验证）");
+      Serial.println("[sim] period -> 5 min (fast, for state-machine verification)");
     } else if (c == '2') {
       g_sim_src.period_ms = 3600000;  // 60-min cycle: slow warming for prediction verification
-      Serial.println("[sim] 周期 -> 60 min（慢速，用于预测验证）");
+      Serial.println("[sim] period -> 60 min (slow, for prediction verification)");
     } else if (c == 'a' || c == 'A') {
       act_report();
     } else if (c == 'F') { act_cycle(0);
@@ -1403,7 +1403,7 @@ void loop() {
         for (int k = 0; k < 8; k++) Serial.printf(" %02X", rom2[k]);
         Serial.printf("  crc=%s\n", OneWire::crc8(rom2, 7) == rom2[7] ? "OK" : "FAIL");
       } else {
-        Serial.println("[lib] reset 无应答");
+        Serial.println("[lib] reset no response");
       }
     } else if (c == 'y' || c == 'Y') {
       if (!diag_allowed()) continue;
@@ -1432,7 +1432,7 @@ void loop() {
     } else if (c == 'k' || c == 'K') {
       // Manual marker: used during experiments to align condition changes in CSV afterward
       log_mark("manual");
-      Serial.printf("[fs] 已写入标记行（t=%lu s）\n", (unsigned long)(millis() / 1000UL));
+      Serial.printf("[fs] marker row written (t=%lu s)\n", (unsigned long)(millis() / 1000UL));
     } else if (c == 'e' || c == 'E') {
       // Serial time sync: `e1712345678` (unix seconds). Two uses:
       //   1) Align logs to wall-clock time without a phone/browser;
@@ -1448,9 +1448,9 @@ void loop() {
       uint32_t sec = (uint32_t)strtoul(digits.c_str(), nullptr, 10);
       logger_sync_time(sec, "serial");
       if (logger_time_synced())
-        Serial.printf("[fs] 时间已同步 -> %s\n", log_wall_now().c_str());
+        Serial.printf("[fs] time synced -> %s\n", log_wall_now().c_str());
       else
-        Serial.println("[fs] 拒绝：时间戳不合法（要 unix 秒，且 >1600000000）");
+        Serial.println("[fs] rejected: invalid timestamp (requires unix seconds > 1600000000)");
     }
   }
 
@@ -1503,17 +1503,17 @@ void loop() {
                     && !isnan(tau) && tau <= limit;
 
     if (g_pred_active && !was) {
-      Serial.printf("[pred] 提前预警：预计 %.1f min 后越过 %.1f C（斜率 %+.2f C/min）",
+      Serial.printf("[pred] pre-warning: est. %.1f min to %.1f C (slope %+.2f C/min)",
                     (double)tau, (double)TH_WARN_ON, (double)g_pred.slope_per_min());
       Serial.println();
       g_pred_ms = millis();
     } else if (!g_pred_active && was) {
-      Serial.printf("[pred] 预警解除（当前斜率 %+.2f C/min）", (double)g_pred.slope_per_min());
+      Serial.printf("[pred] pre-warning cleared (slope %+.2f C/min)", (double)g_pred.slope_per_min());
       Serial.println();
     } else if (g_pred_active && millis() - g_pred_ms >= 30000) {
       // Log updated estimate every 30 s to inspect whether prediction converges or drifts
       g_pred_ms = millis();
-      Serial.printf("[pred] 预计 %.1f min 后越过 %.1f C（斜率 %+.2f C/min）",
+      Serial.printf("[pred] est. %.1f min to %.1f C (slope %+.2f C/min)",
                     (double)tau, (double)TH_WARN_ON, (double)g_pred.slope_per_min());
       Serial.println();
     }
@@ -1581,7 +1581,7 @@ void loop() {
       init_ds18b20();
       if (!st.ds_ok && !ds_warned) {
         ds_warned = true;
-        Serial.println("[ds] 已放弃自动重试的日志输出；接好线后 10 s 内会自动认出");
+        Serial.println("[ds] suppressing retry logs; will auto-detect within 10 s once wired");
       }
       (void)was;
     } else {
@@ -1596,7 +1596,7 @@ void loop() {
   static uint32_t last_overrun = 0;
   if (loop_cost > 3000 && millis() - last_overrun > 5000) {
     last_overrun = millis();
-    Serial.printf("[warn] 单次循环阻塞 %lu ms（采样节奏会跟着丢）\n", (unsigned long)loop_cost);
+    Serial.printf("[warn] single loop blocked %lu ms (sampling cadence affected)\n", (unsigned long)loop_cost);
   }
 
   // Crucial: Arduino 3.x defaults loopTaskWDTEnabled=false, so the framework does not feed WDT for us

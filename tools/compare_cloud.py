@@ -60,8 +60,8 @@ def num(r, key):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cloud", help="cloud_*.csv（可用通配符）")
-    ap.add_argument("dev", nargs="?", default=None, help="air_*.csv；不填则自动找同名时间戳")
+    ap.add_argument("cloud", help="cloud_*.csv (wildcards supported)")
+    ap.add_argument("dev", nargs="?", default=None, help="air_*.csv; auto-matched by timestamp if omitted")
     args = ap.parse_args()
 
     cp = glob.glob(args.cloud) or [args.cloud]
@@ -74,14 +74,14 @@ def main() -> int:
         stamp = cp[-1].split("_iot")[-1].replace("cloud_", "")
         cands = sorted(glob.glob(f"data/air_*{stamp}*"))
         if not cands:
-            print("[warn] 找不到对应的设备 CSV，请手动指定第二个参数")
+            print("[warn] Could not find matching device CSV; please pass it as the second argument")
             return 2
         dev_path = cands[-1]
     dev = load_kv(dev_path)
 
     shared = sorted(set(cloud) & set(dev))
     if not shared:
-        print(f"[fail] 没有对齐上的秒：cloud={len(cloud)} dev={len(dev)}")
+        print(f"[fail] No aligned seconds: cloud={len(cloud)} dev={len(dev)}")
         return 1
 
     fields = [("t", "T"), ("rh", "RH"), ("p", "P")]
@@ -93,14 +93,14 @@ def main() -> int:
                 continue
             worst[ck] = max(worst[ck], abs(a - b))
 
-    print(f"cloud 文件 : {cp[-1]}")
-    print(f"device 文件: {dev_path}")
-    print(f"对齐秒数   : {len(shared)}（cloud {len(cloud)} 行 / device {len(dev)} 行）")
+    print(f"cloud file : {cp[-1]}")
+    print(f"device file: {dev_path}")
+    print(f"aligned sec: {len(shared)} (cloud {len(cloud)} rows / device {len(dev)} rows)")
     for ck, _ in fields:
         unit = {"t": "°C", "rh": "%", "p": "hPa"}[ck]
-        print(f"  {ck:3s} 最大偏差 {worst[ck]:.4f} {unit}")
+        print(f"  {ck:3s} max diff {worst[ck]:.4f} {unit}")
     ok = all(v < 0.15 for v in worst.values())   # 0.15: JSON keeps 2 decimals, CSV keeps 1; rounding diff is acceptable
-    print("[ok] 三端一致（同一份 JSON，偏差仅来自字符串格式化）" if ok else "[warn] 存在偏差，检查是否同一次运行")
+    print("[ok] All three endpoints match (same JSON source; diff is only from formatting)" if ok else "[warn] Mismatch detected; check if both files are from the same run")
     return 0 if ok else 1
 
 

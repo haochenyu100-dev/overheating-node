@@ -17,22 +17,22 @@ def main():
             if ln: out.append(ln)
         return "\n".join(out)
 
-    print("=== 开机 ===")
+    print("=== Boot ===")
     boot = rd(4)
     for ln in boot.splitlines():
-        if any(k in ln for k in ("[act]", "act", "器件通过", "[wdt]")):
+        if any(k in ln for k in ("[act]", "act", "PASS", "OK", "[wdt]")):
             print("  ", ln)
 
-    for cmd, wait, label in (("a", 1.5, "a 打印执行层表"),
-                             ("T", 1.0, "T 模拟接线"),
-                             ("F", 1.0, "F 风扇轮到 AUTO"),
-                             ("H", 1.0, "H 除湿机轮到 AUTO"),
-                             ("a", 1.5, "a 再看一次")):
+    for cmd, wait, label in (("a", 1.5, "a Print actuator table"),
+                             ("T", 1.0, "T Simulate wiring"),
+                             ("F", 1.0, "F Fan -> AUTO"),
+                             ("H", 1.0, "H Dehumidifier -> AUTO"),
+                             ("a", 1.5, "a Check again")):
         ser.write(cmd.encode()); ser.flush()
         out = rd(wait)
         print(f"--- {label} ---")
         for ln in out.splitlines():
-            if "[act]" in ln or "执行层" in ln or "[0]" in ln or "[1]" in ln or "[2]" in ln:
+            if "[act]" in ln or "actuator" in ln.lower() or "[0]" in ln or "[1]" in ln or "[2]" in ln:
                 print("  ", ln)
 
     ser.write(b"j"); ser.flush()
@@ -44,7 +44,7 @@ def main():
             d = json.loads(m[0][len("[json]"):].strip())
             print("[json] act =", d.get("act"))
         except Exception as e:
-            print("解析失败", e, m[0][:200])
+            print("Parse failed:", e, m[0][:200])
     ser.close()
 
 if __name__ == "__main__":

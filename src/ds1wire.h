@@ -149,7 +149,7 @@ static void ow_presence_profile(int pin, const char *tag) {
       break;
     }
   }
-  Serial.printf("[ow] %s 空闲=%d 首个低电平=%luus 低电平持续约%luus\n", tag, idle,
+  Serial.printf("[ow] %s idle=%d first_low=%luus low_dur~%luus\n", tag, idle,
                 (unsigned long)first_low,
                 (unsigned long)(seen_low ? low_us : 0));
 }
@@ -158,7 +158,7 @@ static void ow_presence_profile(int pin, const char *tag) {
 // All 0xFF = command not received (write slot / power issue); 28/FF etc. = command received.
 static void ow_probe_dump(int pin) {
   if (!ow_reset(pin)) {
-    Serial.println("[ow] 复位无应答");
+    Serial.println("[ow] Reset no presence");
     return;
   }
   ow_write_byte(pin, OW_CMD_READ_ROM);
@@ -169,16 +169,16 @@ static void ow_probe_dump(int pin) {
   Serial.println();
 
   if (!ow_reset(pin)) {
-    Serial.println("[ow] 第二次复位无应答");
+    Serial.println("[ow] Second reset no presence");
     return;
   }
   ow_write_byte(pin, OW_CMD_SKIP_ROM);
   ow_write_byte(pin, OW_CMD_READ_SCRATCH);
   uint8_t sp[9];
   for (int i = 0; i < 9; i++) sp[i] = ow_read_byte(pin);
-  Serial.printf("[ow] 上电默认暂存器:");
+  Serial.printf("[ow] Default power-on scratchpad:");
   for (int i = 0; i < 9; i++) Serial.printf(" %02X", sp[i]);
-  Serial.println("  (期望 50 05 4B 46 7F FF 0C 10 1C = 85.00C)");
+  Serial.println("  (expected 50 05 4B 46 7F FF 0C 10 1C = 85.00C)");
 }
 
 // Slow mode: extend slot to 100us (needed by some clone chips / long wires).

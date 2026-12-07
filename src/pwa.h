@@ -13,9 +13,9 @@
 // ============================================================================
 
 static const char PWA_MANIFEST[] PROGMEM = R"JSON({
-  "name": "过热预警节点 Overheat Node",
+  "name": "Overheat Node",
   "short_name": "Overheat",
-  "description": "边缘热应激监测：多指标评估 + 趋势外推 + 失效安全",
+  "description": "Edge heat-stress monitor: multi-metric assessment + trend extrapolation + fail-safe",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

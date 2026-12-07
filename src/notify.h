@@ -193,7 +193,7 @@ static bool notify_deliver_pushplus_list(const char* channels_csv,
       any_ok = true;
       Serial.printf("[notify] PushPlus[%s] HTTP %d (%s): %s\n", ch, code, snip, raw_title);
     } else {
-      Serial.printf("[notify] PushPlus[%s] 发送失败 (HTTP %d)\n", ch, code);
+      Serial.printf("[notify] PushPlus[%s] send failed (HTTP %d)\n", ch, code);
     }
     if (*p) vTaskDelay(pdMS_TO_TICKS(250));
   }
@@ -204,7 +204,7 @@ static void notify_deliver_one(const NotifyMsg& m) {
   if (WiFi.status() != WL_CONNECTED) {
     g_ntf_fail++;
     g_ntf_last_code = -1;
-    Serial.println("[notify] 跳过推送：STA WiFi 未连接（本地报警不受影响）");
+    Serial.println("[notify] Skipped push: STA WiFi not connected (local alarm unaffected)");
     return;
   }
 
@@ -239,10 +239,10 @@ static void notify_deliver_one(const NotifyMsg& m) {
     g_ntf_last_code = code;
     if (ok) {
       any_ok = true;
-      Serial.printf("[notify] Webhook(%s) 发送成功 (HTTP %d): %s\n",
+      Serial.printf("[notify] Webhook(%s) sent (HTTP %d): %s\n",
                     WEBHOOK_KIND, code, m.title);
     } else {
-      Serial.printf("[notify] Webhook(%s) 发送失败 (HTTP %d)\n", WEBHOOK_KIND, code);
+      Serial.printf("[notify] Webhook(%s) send failed (HTTP %d)\n", WEBHOOK_KIND, code);
     }
   }
 
@@ -261,24 +261,24 @@ static void notify_task_fn(void* /*arg*/) {
 
 static void notify_begin() {
   if (!notify_enabled()) {
-    Serial.println("[notify] 未配置手机推送凭据（include/secrets.h 中填入 PUSHPLUS_TOKEN 或 WEBHOOK_URL 即可启用）");
+    Serial.println("[notify] Push credentials not configured (set PUSHPLUS_TOKEN or WEBHOOK_URL in include/secrets.h)");
     return;
   }
   g_ntf_q = xQueueCreate(4, sizeof(NotifyMsg));
   if (!g_ntf_q) {
-    Serial.println("[notify] 创建推送队列失败");
+    Serial.println("[notify] Failed to create push queue");
     return;
   }
   // Pin to Core 0, isolated from main loop (Core 1); 12 KB stack leaves ample margin for TLS handshake
   BaseType_t ok = xTaskCreatePinnedToCore(
       notify_task_fn, "notify_task", 12288, nullptr, 1, &g_ntf_task, 0);
   if (ok != pdPASS) {
-    Serial.println("[notify] 创建后台推送任务失败");
+    Serial.println("[notify] Failed to create background push task");
     vQueueDelete(g_ntf_q);
     g_ntf_q = nullptr;
     return;
   }
-  Serial.printf("[notify] 手机推送就绪：渠道=%s [%s%s%s] 冷却=%lus（Core 0 后台非阻塞）\n",
+  Serial.printf("[notify] Push ready: channel=%s [%s%s%s] cooldown=%lus (Core 0 async)\n",
                 notify_cfg_str(),
                 notify_has_pushplus() ? PUSHPLUS_CHANNELS : "-",
                 (notify_has_pushplus() && PUSHPLUS_ALARM_CHANNELS[0]) ? " | ALARM:" : "",
@@ -291,7 +291,7 @@ static bool notify_enqueue(const NotifyMsg& m) {
   if (!g_ntf_q) return false;
   if (xQueueSend(g_ntf_q, &m, 0) != pdTRUE) {
     g_ntf_drop++;
-    Serial.println("[notify] 推送队列已满，丢弃本条（防堆积）");
+    Serial.println("[notify] Push queue full, dropping message");
     return false;
   }
   return true;
@@ -316,25 +316,25 @@ static bool notify_send_event(NotifyLevel lvl, const char* tag_zh,
   notify_fmt_num(ws,  sizeof(ws),  wbgt,  "%.1f C");
   notify_fmt_num(ds,  sizeof(ds),  dew,   "%.1f C");
   notify_fmt_num(sls, sizeof(sls), sl,    "%+.2f C/min");
-  if (isnan(eta)) snprintf(etas, sizeof(etas), "无");
+  if (isnan(eta)) snprintf(etas, sizeof(etas), "none");
   else            snprintf(etas, sizeof(etas), "%.1f min", (double)eta);
 
-  const char* sim_prefix = sim_on ? "[SIM模拟] " : "";
-  snprintf(m.title, sizeof(m.title), "%s过热预警节点：%s", sim_prefix, tag_zh);
+  const char* sim_prefix = sim_on ? "[SIM] " : "";
+  snprintf(m.title, sizeof(m.title), "%sOverheat Node: %s", sim_prefix, tag_zh);
 
   String ip_str = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "";
   snprintf(m.body, sizeof(m.body),
-           "%s状态：%s\n"
-           "空气温度：%s | 湿度：%s\n"
-           "WBGT：%s | 露点：%s | 体感：%s\n"
-           "升温斜率：%s | 预计越线：%s\n"
-           "看板：http://%s | 运行：%lu s%s%s",
-           sim_on ? "【注意：当前为模拟数据源 SIM=1】\n" : "",
+           "%sStatus: %s\n"
+           "Air Temp: %s | RH: %s\n"
+           "WBGT: %s | Dew Point: %s | Comfort: %s\n"
+           "Slope: %s | ETA: %s\n"
+           "Dashboard: http://%s | Uptime: %lu s%s%s",
+           sim_on ? "[NOTE: Simulated data source active SIM=1]\n" : "",
            tag_zh, ts, rhs, ws, ds, (cf_zh && cf_zh[0]) ? cf_zh : "--",
            sls, etas,
            ip_str.length() ? ip_str.c_str() : "192.168.4.1",
            (unsigned long)(millis() / 1000UL),
-           (extra_note && extra_note[0]) ? "\n备注：" : "",
+           (extra_note && extra_note[0]) ? "\nNote: " : "",
            (extra_note && extra_note[0]) ? extra_note : "");
 
   return notify_enqueue(m);
@@ -345,15 +345,15 @@ static bool notify_trigger_test(float t_air, float rh, float wbgt, float dew,
                                 float sl, float eta, const char* cf_zh, bool sim_on,
                                 bool alarm_channels = false) {
   if (!notify_enabled()) {
-    Serial.println("[notify] 尚未在 include/secrets.h 中配置 PUSHPLUS_TOKEN 或 WEBHOOK_URL");
+    Serial.println("[notify] PUSHPLUS_TOKEN or WEBHOOK_URL not configured in include/secrets.h");
     return false;
   }
   bool ok = notify_send_event(alarm_channels ? NTF_TEST_ALARM : NTF_TEST,
-                              alarm_channels ? "全渠道告警测试" : "手动测试推送",
+                              alarm_channels ? "All-Channel Alert Test" : "Manual Test Push",
                               t_air, rh, wbgt, dew, sl, eta, cf_zh, sim_on,
-                              alarm_channels ? "测试 ALARM/FAIL 级多渠道推送" : "来自串口/网页的连通性测试");
-  if (ok) Serial.printf("[notify] %s已入队（后台发送中）\n",
-                        alarm_channels ? "全渠道测试消息" : "测试消息");
+                              alarm_channels ? "Testing ALARM/FAIL multi-channel push" : "Connectivity test from serial/Web UI");
+  if (ok) Serial.printf("[notify] %s queued (sending in background)\n",
+                        alarm_channels ? "All-channel test message" : "Test message");
   return ok;
 }
 
@@ -382,9 +382,9 @@ static void notify_service(int mode, bool pred_active,
   // 1) Back to normal: send "recovered" only if an alert was actually sent and >= 60 s elapsed
   if (cur == NTF_NONE) {
     if (g_ntf_had_alert && (g_ntf_last_push_ms == 0 || elapsed >= NOTIFY_RECOVER_COOLDOWN_MS)) {
-      if (notify_send_event(NTF_NONE, "环境已恢复正常",
+      if (notify_send_event(NTF_NONE, "Environment Recovered",
                             t_air, rh, wbgt, dew, sl, NAN, cf_zh, sim_on,
-                            prev == NTF_FAIL ? "空气传感器已恢复在线" : "温度已回落至安全区")) {
+                            prev == NTF_FAIL ? "Air sensor back online" : "Temperature returned to safe zone")) {
         g_ntf_had_alert    = false;
         g_ntf_last_alert   = NTF_NONE;
         g_ntf_last_push_ms = now;
@@ -397,25 +397,25 @@ static void notify_service(int mode, bool pred_active,
   bool escalated = (cur > g_ntf_last_alert);
   bool cooled    = (g_ntf_last_push_ms == 0) || (elapsed >= NOTIFY_COOLDOWN_MS);
   if (!escalated && !cooled) {
-    Serial.printf("[notify] 状态切换至 level=%u，但仍在冷却期内（剩余 %lu s），跳过防刷屏\n",
+    Serial.printf("[notify] State changed to level=%u, but in cooldown (%lu s left), skipping\n",
                   (unsigned)cur, (unsigned long)((NOTIFY_COOLDOWN_MS - elapsed) / 1000UL));
     return;
   }
 
-  const char* tag  = "状态变化";
+  const char* tag  = "State Change";
   const char* note = "";
   if (cur == NTF_PRED) {
-    tag  = "提前预警（预计即将越线）";
-    note = "按当前升温速率，10 分钟内将超过 27.0 C，请提前通风或降温";
+    tag  = "Early Warning (Threshold Approaching)";
+    note = "At current heating rate, temp will exceed 27.0 C within 10 min; ventilate or cool early";
   } else if (cur == NTF_WARN) {
-    tag  = "高温预警 WARNING";
-    note = "空气温度已超过 27.0 C 警戒线";
+    tag  = "High Temp WARNING";
+    note = "Air temperature exceeded 27.0 C warning threshold";
   } else if (cur == NTF_ALARM) {
-    tag  = "严重过热报警 ALARM";
-    note = "空气温度已超过 29.5 C，请立即降温处置";
+    tag  = "Severe Overheat ALARM";
+    note = "Air temperature exceeded 29.5 C; cool down immediately";
   } else if (cur == NTF_FAIL) {
-    tag  = "传感器故障 FAIL";
-    note = "空气通道连续 30 s 无有效读数，设备已进入失效安全态，请检查接线";
+    tag  = "Sensor Fault FAIL";
+    note = "No valid air reading for 30 s; device entered fail-safe mode, check wiring";
   }
 
   if (notify_send_event(cur, tag, t_air, rh, wbgt, dew, sl,

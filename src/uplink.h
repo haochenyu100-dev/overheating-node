@@ -56,7 +56,7 @@ static void uplink_begin() {
   const char* ssid = WIFI_SSID;
   const char* pass = WIFI_PASS;
   if (ssid == nullptr || ssid[0] == '\0') {
-    Serial.println("[mqtt] secrets.h 里 WiFi 是空的，跳过上云（本地功能不受影响）");
+    Serial.println("[mqtt] WiFi SSID empty in secrets.h, skipping cloud uplink (local features unaffected)");
     return;
   }
   // AP_STA: keep own AP (direct phone connection) while also acting as STA for internet.
@@ -64,7 +64,7 @@ static void uplink_begin() {
   WiFi.mode(WIFI_AP_STA);
   WiFi.setSleep(false);          // Disable power-save so MQTT keepalive isn't delayed into disconnects
   WiFi.begin(ssid, pass);
-  Serial.printf("[mqtt] 正在连 WiFi \"%s\"（不阻塞，连不上就继续本地跑）\n", ssid);
+  Serial.printf("[mqtt] Connecting to WiFi \"%s\" (non-blocking, local operation continues)\n", ssid);
 
   uint32_t chip = (uint32_t)(ESP.getEfuseMac() & 0xFFFFFF);
   snprintf(g_up_topic, sizeof(g_up_topic), "overheat/%06lX/state", (unsigned long)chip);
@@ -76,9 +76,9 @@ static void uplink_begin() {
   g_up_mqtt_cli.setBufferSize(1200);   // 768 is no longer enough with actuator state included in JSON
   g_up_mqtt_cli.setSocketTimeout(1);   // Seconds; default 15 s stalls sampling when unreachable
   g_up_mqtt_cli.setKeepAlive(30);
-  Serial.printf("[mqtt] broker %s:%d  主题 %s\n", MQTT_HOST, MQTT_PORT, g_up_topic);
+  Serial.printf("[mqtt] broker %s:%d  topic %s\n", MQTT_HOST, MQTT_PORT, g_up_topic);
 #else
-  Serial.println("[mqtt] 没有 include/secrets.h，跳过上云（本地功能不受影响）");
+  Serial.println("[mqtt] No include/secrets.h, skipping cloud uplink (local features unaffected)");
 #endif
 }
 
@@ -108,10 +108,10 @@ static void uplink_service(bool (*json_builder)(char*, size_t)) {
     bool up = (WiFi.status() == WL_CONNECTED);
     if (up != g_up_wifi) {
       g_up_wifi = up;
-      if (up) Serial.printf("[mqtt] WiFi 已连上 %s  信号 %d dBm  IP %s\n",
+      if (up) Serial.printf("[mqtt] WiFi connected %s  RSSI %d dBm  IP %s\n",
                             WiFi.SSID().c_str(), WiFi.RSSI(),
                             WiFi.localIP().toString().c_str());
-      else    Serial.println("[mqtt] WiFi 掉了（本地报警/落盘不受影响，会自动重连）");
+      else    Serial.println("[mqtt] WiFi disconnected (local alarm/logging unaffected, auto-reconnecting)");
     }
   }
   if (!g_up_wifi) {
@@ -133,11 +133,11 @@ static void uplink_service(bool (*json_builder)(char*, size_t)) {
       bool ok = g_up_mqtt_cli.connect(cid, nullptr, nullptr, g_up_lwt, 0, true, "offline");
       if (ok) {
         g_up_mqtt = true;
-        Serial.printf("[mqtt] 已连上 %s\n", MQTT_HOST);
+        Serial.printf("[mqtt] Connected to %s\n", MQTT_HOST);
         g_up_mqtt_cli.publish(g_up_topic, "{\"boot\":true}", false);
       } else {
         g_up_fail++;
-        Serial.printf("[mqtt] 连接失败 rc=%d（%lu 次），15 s 后重试\n",
+        Serial.printf("[mqtt] Connect failed rc=%d (%lu attempts), retrying in 15 s\n",
                       g_up_mqtt_cli.state(), (unsigned long)g_up_fail);
       }
     }

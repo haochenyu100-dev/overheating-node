@@ -112,11 +112,11 @@ def main():
     try:
         files = list_logs(args.host)
     except Exception as e:
-        print(f"[!] 连不上 {args.host}：{e}")
-        print("    先让电脑连上板子的热点 OverheatNode（密码 overheat123）再跑。")
+        print(f"[!] Cannot connect to {args.host}: {e}")
+        print("    Connect your PC to the board's Wi-Fi AP first, then retry.")
         return 1
     if not files:
-        print("[!] 板子上没有日志文件")
+        print("[!] No log files found on the board")
         return 1
 
     files.sort(key=lambda f: f["n"])
@@ -136,7 +136,7 @@ def main():
             try:
                 text = fetch_log(args.host, name)
             except Exception as e:
-                print(f"[!] {name} 拉取失败：{e}")
+                print(f"[!] Failed to fetch {name}: {e}")
                 continue
             if args.keep_raw:
                 with io.open(os.path.join(rawdir, name), "w", encoding="utf-8", newline="\n") as fr:
@@ -154,10 +154,10 @@ def main():
                 note = line.split("note=")[-1] if "note=" in line else ""
                 w.writerow([boot, wall_for(wall_open, mt, syncs), mt] + [""] * 12 + ["MARK:" + note])
                 total_marks += 1
-            how = "表头" if wall_open else ("同步锚点" if syncs else "无(未同步)")
-            print(f"[ok] {name}: {len(rows)} 行  墙钟={how}")
+            how = "header" if wall_open else ("sync-anchor" if syncs else "none (unsynced)")
+            print(f"[ok] {name}: {len(rows)} rows  wall_clock={how}")
 
-    print(f"[done] {total_rows} 行 + {total_marks} 个标记 -> {out}")
+    print(f"[done] {total_rows} rows + {total_marks} marks -> {out}")
     return 0
 
 

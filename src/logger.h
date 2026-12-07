@@ -141,7 +141,7 @@ static bool log_open_new() {
   g_log.println("# overheat-node log  boot=" + String((unsigned long)g_log_n));
   g_log.println("# " + g_log_info);
   g_log.println("# wall_at_open=" + log_wall_now() +
-                "  t=seconds since power-on (wall 只有网页同步过才可信)");
+                "  t=seconds since power-on (wall only valid after Web UI sync)");
   g_log.println("t,T,RH,LUX,EXT,WBGT,HI,SL,ETA,MODE,SIM,P,CF");
   g_log_rows = 0;
   return true;
@@ -162,7 +162,7 @@ static bool logger_begin(const char* info) {
 
   LittleFS.mkdir("/log");
   int dropped = log_drop_empty();
-  if (dropped > 0) Serial.printf("[fs] 清掉 %d 个 0 字节空日志\n", dropped);
+  if (dropped > 0) Serial.printf("[fs] Removed %d empty 0-byte logs\n", dropped);
 
   g_log_ok = log_open_new();
   if (g_log_ok) log_prune();
@@ -203,11 +203,11 @@ static void log_mark(const char* note) {
 static void log_report() {
   if (g_log) g_log.flush();      // Flush buffer first, otherwise reported size is 0
   size_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes();
-  Serial.printf("[fs] LittleFS %lu/%lu KB 已用，写入失败 %lu 次，时间=%s\n",
+  Serial.printf("[fs] LittleFS %lu/%lu KB used, write failures=%lu, wall=%s\n",
                 (unsigned long)(used / 1024), (unsigned long)(total / 1024),
                 (unsigned long)g_log_drop, log_wall_now().c_str());
   File dir = LittleFS.open("/log");
-  if (!dir || !dir.isDirectory()) { Serial.println("[fs] /log 不存在"); return; }
+  if (!dir || !dir.isDirectory()) { Serial.println("[fs] /log does not exist"); return; }
   File f = dir.openNextFile();
   while (f) {
     if (!f.isDirectory()) Serial.printf("[fs] %s  %lu B\n", f.name(), (unsigned long)f.size());
@@ -218,12 +218,12 @@ static void log_report() {
 
 // Serial 'd': tail last 800 B of current log file
 static void log_tail() {
-  if (!g_log_ok || !g_log) { Serial.println("[fs] 没有打开的日志"); return; }
+  if (!g_log_ok || !g_log) { Serial.println("[fs] No open log file"); return; }
   g_log.flush();
   char path[40];
   snprintf(path, sizeof(path), "/log/b%04lu.csv", (unsigned long)g_log_n);
   File f = LittleFS.open(path, "r");
-  if (!f) { Serial.println("[fs] 打不开当前日志"); return; }
+  if (!f) { Serial.println("[fs] Cannot open current log file"); return; }
   size_t sz = f.size();
   size_t back = sz > 800 ? 800 : sz;
   f.seek(sz - back);

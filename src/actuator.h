@@ -44,10 +44,10 @@ struct ActSlot {
 };
 
 static ActSlot g_act[ACT_COUNT] = {
-    {"fan",   "风扇",   18, ACT_OFF, false, false, 0, "上电默认关"},
-    {"ac",    "空调",   21, ACT_OFF, false, false, 0, "上电默认关"},
-    {"dehum", "除湿机",  3, ACT_OFF, false, false, 0, "上电默认关"},
-    {"relay", "备用继电器", 10, ACT_OFF, false, false, 0, "上电默认关"},
+    {"fan",   "Fan",          18, ACT_OFF, false, false, 0, "OFF by default at boot"},
+    {"ac",    "AC",           21, ACT_OFF, false, false, 0, "OFF by default at boot"},
+    {"dehum", "Dehumidifier",  3, ACT_OFF, false, false, 0, "OFF by default at boot"},
+    {"relay", "Spare Relay",  10, ACT_OFF, false, false, 0, "OFF by default at boot"},
 };
 
 static uint32_t g_act_last_req = 0;   // Timestamp of last manual operation (for Web UI)
@@ -68,7 +68,7 @@ static void act_begin() {
     digitalWrite(g_act[i].pin, LOW);
     g_act[i].state = false;
   }
-  Serial.println("[act] 执行层就绪：4 个槽位全部 OFF，未接执行器（界面显示「已预留」）");
+  Serial.println("[act] Actuator layer ready: all 4 slots OFF, unwired (UI shows \"Reserved\")");
 }
 
 // Drive the actual pin: when wired=false, only record state without toggling GPIO (avoids floating/driving unwired pins)
@@ -77,7 +77,7 @@ static void act_apply(int i, bool on, const char* why) {
   if (s.state != on) {
     s.state = on;
     s.why = why;
-    Serial.printf("[act] %s -> %s（%s）\n", s.name, on ? "ON" : "OFF", why);
+    Serial.printf("[act] %s -> %s (%s)\n", s.name, on ? "ON" : "OFF", why);
   }
   if (s.wired) digitalWrite(s.pin, on ? HIGH : LOW);
 }
@@ -91,16 +91,16 @@ static void act_service(uint32_t now, int mode, float dew_c, float slope_c_per_m
       bool want = (mode == 2 /*ALARM*/) || (mode == 1 /*WARNING*/);
       if (want) {
         s.hold_until = now + ACT_HOLD_MS;
-        act_apply(0, true, mode == 2 ? "报警联动" : "预警联动");
+        act_apply(0, true, mode == 2 ? "ALARM interlock" : "WARNING interlock");
       } else if ((int32_t)(s.hold_until - now) > 0) {
-        act_apply(0, true, "关断保持中");
+        act_apply(0, true, "Off-delay hold");
       } else {
-        act_apply(0, false, "回到常态");
+        act_apply(0, false, "Returned to normal");
       }
     } else if (s.mode == ACT_ON) {
-      act_apply(0, true, "手动强制开");
+      act_apply(0, true, "Manual forced ON");
     } else {
-      act_apply(0, false, "手动关闭");
+      act_apply(0, false, "Manual OFF");
     }
   }
 
@@ -111,16 +111,16 @@ static void act_service(uint32_t now, int mode, float dew_c, float slope_c_per_m
       bool want = (mode == 2);
       if (want) {
         s.hold_until = now + ACT_HOLD_MS;
-        act_apply(1, true, "报警联动");
+        act_apply(1, true, "ALARM interlock");
       } else if ((int32_t)(s.hold_until - now) > 0) {
-        act_apply(1, true, "关断保持中");
+        act_apply(1, true, "Off-delay hold");
       } else {
-        act_apply(1, false, "回到常态");
+        act_apply(1, false, "Returned to normal");
       }
     } else if (s.mode == ACT_ON) {
-      act_apply(1, true, "手动强制开");
+      act_apply(1, true, "Manual forced ON");
     } else {
-      act_apply(1, false, "手动关闭");
+      act_apply(1, false, "Manual OFF");
     }
   }
 
@@ -133,16 +133,16 @@ static void act_service(uint32_t now, int mode, float dew_c, float slope_c_per_m
       bool want = stuffy && rising;
       if (want) {
         s.hold_until = now + ACT_HOLD_MS;
-        act_apply(2, true, "闷热联动");
+        act_apply(2, true, "Stuffy-air interlock");
       } else if ((int32_t)(s.hold_until - now) > 0) {
-        act_apply(2, true, "关断保持中");
+        act_apply(2, true, "Off-delay hold");
       } else {
-        act_apply(2, false, stuffy ? "露点仍高但已不再上升" : "空气不闷");
+        act_apply(2, false, stuffy ? "Dew point high but no longer rising" : "Air not stuffy");
       }
     } else if (s.mode == ACT_ON) {
-      act_apply(2, true, "手动强制开");
+      act_apply(2, true, "Manual forced ON");
     } else {
-      act_apply(2, false, "手动关闭");
+      act_apply(2, false, "Manual OFF");
     }
   }
 
@@ -150,11 +150,11 @@ static void act_service(uint32_t now, int mode, float dew_c, float slope_c_per_m
   {
     ActSlot& s = g_act[3];
     if (s.mode == ACT_AUTO) {
-      act_apply(3, false, "AUTO 下备用槽不做自动动作");
+      act_apply(3, false, "Spare slot has no auto action in AUTO");
     } else if (s.mode == ACT_ON) {
-      act_apply(3, true, "手动强制开");
+      act_apply(3, true, "Manual forced ON");
     } else {
-      act_apply(3, false, "手动关闭");
+      act_apply(3, false, "Manual OFF");
     }
   }
 }
@@ -172,15 +172,15 @@ static int act_set_mode(int idx, ActMode m, bool confirm) {
   if (m == ACT_OFF && (idx == 0 || idx == 1) && !confirm) {
     int mode = g_mode_int();           // 1 = WARNING, 2 = ALARM
     if (mode >= 1) {
-      Serial.printf("[act] 拒绝：%s中不允许关闭 %s（需二次确认）\n",
-                    mode == 2 ? "报警" : "预警", s.name);
+      Serial.printf("[act] Rejected: cannot turn off %s during %s (confirmation required)\n",
+                    mode == 2 ? "ALARM" : "WARNING", s.name);
       return 2;
     }
   }
   s.mode = m;
   g_act_last_req = millis();
   g_act_req_count++;
-  Serial.printf("[act] 手动设置 %s -> %s\n", s.name, act_mode_str(m));
+  Serial.printf("[act] Manual set %s -> %s\n", s.name, act_mode_str(m));
   return 0;
 }
 
@@ -198,25 +198,25 @@ static void act_json(char* b, size_t n) {
 
 // Serial table: printed by 'a' command
 static void act_report() {
-  Serial.println("---- 执行层 ----");
+  Serial.println("---- Actuator Layer ----");
   for (int i = 0; i < ACT_COUNT; i++) {
-    Serial.printf("  [%d] %-12s 模式=%-4s 输出=%-3s 引脚=G%-2d 接线=%s  原因=%s\n",
+    Serial.printf("  [%d] %-12s mode=%-4s out=%-3s pin=G%-2d wired=%s  reason=%s\n",
                   i, g_act[i].name, act_mode_str(g_act[i].mode),
                   g_act[i].state ? "ON" : "OFF", g_act[i].pin,
-                  g_act[i].wired ? "已接" : "预留", g_act[i].why);
+                  g_act[i].wired ? "Wired" : "Reserved", g_act[i].why);
   }
-  Serial.printf("  手动操作 %lu 次，最近一次 %lu s 前\n",
+  Serial.printf("  Manual ops: %lu, last: %lu s ago\n",
                 (unsigned long)g_act_req_count,
                 (unsigned long)(g_act_req_count ? (millis() - g_act_last_req) / 1000UL : 0));
-  Serial.println("  命令：F/C/H/R 循环切换 风扇/空调/除湿机/继电器 的 OFF→AUTO→ON；w 切换「是否已接执行器」（模拟接线）");
+  Serial.println("  Cmds: F/C/H/R cycle Fan/AC/Dehum/Relay OFF->AUTO->ON; w toggles simulated wired state");
 }
 
 // Simulated wiring toggle: used without relays to demonstrate real pin level changes once wired
 static void act_toggle_wired() {
   bool now = !g_act[0].wired;
   for (int i = 0; i < ACT_COUNT; i++) g_act[i].wired = now;
-  Serial.printf("[act] 执行器接线状态 -> %s（引脚电平此刻开始真正输出）\n",
-                now ? "已接（模拟）" : "预留");
+  Serial.printf("[act] Actuator wiring state -> %s (GPIO levels now actively driven)\n",
+                now ? "Wired (sim)" : "Reserved");
   for (int i = 0; i < ACT_COUNT; i++) digitalWrite(g_act[i].pin, g_act[i].state ? HIGH : LOW);
 }
 
@@ -224,7 +224,7 @@ static void act_cycle(int idx) {
   ActMode next = (ActMode)(((int)g_act[idx].mode + 1) % 3);
   int r = act_set_mode(idx, next, false);
   if (r == 2) {
-    Serial.println("[act] 被联锁拒绝（预警/报警中）；如确需关闭，请在网页上二次确认");
+    Serial.println("[act] Blocked by interlock (WARNING/ALARM); use Web UI to confirm turn-off");
     return;
   }
   Serial.printf("[act] %s -> %s\n", g_act[idx].name, act_mode_str(next));

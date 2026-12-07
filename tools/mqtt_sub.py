@@ -29,8 +29,8 @@ COLS = ["wall", "up_s", "t", "rh", "lux", "ext", "wbgt", "hi", "dew",
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--minutes", type=float, default=10.0, help="订阅时长（分钟）")
-    ap.add_argument("--tag", default="room", help="文件名里的标签")
+    ap.add_argument("--minutes", type=float, default=10.0, help="Subscription duration (minutes)")
+    ap.add_argument("--tag", default="room", help="Tag in output filename")
     ap.add_argument("--broker", default=BROKER)
     args = ap.parse_args()
 
@@ -78,13 +78,13 @@ def main() -> int:
         while time.time() - t0 < args.minutes * 60:
             time.sleep(1)
     except KeyboardInterrupt:
-        print("\n[stop] 手动中断")
+        print("\n[stop] Interrupted by user")
     finally:
         cli.loop_stop()
         cli.disconnect()
         fh.close()
 
-    print(f"[ok] {seen['n']} 条报文 -> {out}")
+    print(f"[ok] {seen['n']} messages -> {out}")
     return 0 if seen["n"] else 1
 
 

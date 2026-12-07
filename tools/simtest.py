@@ -34,16 +34,16 @@ RE_CSV = re.compile(
     r"^(\d+),T=([-\d.]+),RH=([-\d.]+),LUX=([-\d.]+),EXT=([-\d.]+),WBGT=([-\d.]+),"
     r"HI=([-\d.]+),SL=([-\d.]+),ETA=([-\d.]+),(\w+),SIM=(\d)"
 )
-RE_PRED = re.compile(r"\[pred\] 提前预警：预计 ([-\d.]+) min 后越过")
+RE_PRED = re.compile(r"\[pred\][^\n]*?([-\d.]+)\s*min\b")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes", type=float, default=13)
     ap.add_argument("--port", default="COM7")
-    ap.add_argument("--slow", action="store_true", help="用 60 min 慢周期（验证预测层）")
+    ap.add_argument("--slow", action="store_true", help="Use 60-min slow cycle (verifies predictor)")
     ap.add_argument("--out", default=None)
-    ap.add_argument("--leave-sim", action="store_true", help="结束后保持模拟模式")
+    ap.add_argument("--leave-sim", action="store_true", help="Keep simulation mode enabled after exit")
     a = ap.parse_args()
 
     os.makedirs("data", exist_ok=True)
@@ -74,7 +74,7 @@ def main():
     buzz_prev = None
     next_l = next_j = 0.0
 
-    print("[..] 采集中，约 %.0f 分钟（Ctrl+C 可提前结束）" % a.minutes)
+    print("[..] Capturing for ~%.0f min (Ctrl+C to stop early)" % a.minutes)
     while time.time() - t0 < a.minutes * 60:
         now = time.time() - t0
         if now >= next_l:
@@ -87,7 +87,7 @@ def main():
         try:
             line = ser.readline().decode("utf-8", "replace").strip()
         except serial.SerialException as e:
-            print("[ERR] 串口断了：", e)
+            print("[ERR] Serial disconnected:", e)
             break
         if not line:
             continue
@@ -139,19 +139,19 @@ def main():
             # --- Consistency check: CSV must match the latest JSON ---
             if jdata and (now - jdata.get("_t", 0)) <= 2.0:
                 if jdata.get("sens") != "1101":
-                    bad.append(("sens", jdata.get("sens"), "DS18B20 没插时应为 1101"))
+                    bad.append(("sens", jdata.get("sens"), "Expected 1101 when DS18B20 is unplugged"))
                 if jdata.get("ext") is not None:
-                    bad.append(("ext-fabricated", jdata.get("ext"), "接触通道没有器件却给出了数值"))
+                    bad.append(("ext-fabricated", jdata.get("ext"), "Contact channel reported a value with no sensor connected"))
                 if abs((jdata.get("t") if jdata.get("t") is not None else -999) - csv_line["T"]) > 0.5:
                     bad.append(("t-mismatch", jdata.get("t"), csv_line["T"]))
                 if jdata.get("mode") != MODE:
                     bad.append(("mode-mismatch", jdata.get("mode"), csv_line["mode"]))
                 if jdata.get("sim") is not True:
-                    bad.append(("sim-flag", jdata.get("sim"), "模拟数据没有打标"))
+                    bad.append(("sim-flag", jdata.get("sim"), "Simulated data missing sim=true flag"))
                 if float(ETA) != -999.0 and jdata.get("eta") is None:
-                    bad.append(("eta-csv-only", ETA, "CSV 有 ETA 但 JSON 没有"))
+                    bad.append(("eta-csv-only", ETA, "ETA present in CSV but missing in JSON"))
                 if MODE == "NORMAL" and jdata.get("eta") is not None and (jdata.get("eta") or 0) > 10.5:
-                    bad.append(("eta-too-far", jdata.get("eta"), "超出 10 min 视界仍在预警"))
+                    bad.append(("eta-too-far", jdata.get("eta"), "Warning active beyond 10 min horizon"))
 
     if not a.leave_sim:
         ser.write(b"s")          # Disable simulation, return to real sensors
@@ -165,28 +165,28 @@ def main():
         for mode in ("NORMAL", "WARNING", "ALARM"):
             s = [x for x in segs if x["mode"] == mode]
             if not s:
-                print("%-8s 未出现" % mode)
+                print("%-8s not observed" % mode)
                 continue
             g_on = sum(x["g"] for x in s) / len(s)
             r_on = sum(x["r"] for x in s) / len(s)
             edges = sum(x["buzz_edges"] for x in s)
             dur = len(s) * 1.0
-            print("%-8s 样本 %3d  绿灯亮 %.0f%%  红灯亮 %.0f%%  蜂鸣%.2f 次/秒"
+            print("%-8s samples %3d  green %.0f%%  red %.0f%%  buzz %.2f /s"
                   % (mode, len(s), g_on * 100, r_on * 100, edges / dur if dur else 0))
     print("-" * 62)
-    print("状态迁移 %d 次：" % len(states))
+    print("State transitions: %d" % len(states))
     for s in states:
         print("   @%4ds  %-7s -> %-7s  (%.2f C)" % s)
-    print("预测事件 %d 次，前 6 条：" % len(preds))
+    print("Prediction events: %d (first 6):" % len(preds))
     for p in preds[:6]:
         print("   @%4ds  ETA %.1f min" % p)
     print("-" * 62)
     if bad:
-        print("发现 %d 处不一致：" % len(bad))
+        print("Found %d inconsistencies:" % len(bad))
         for b in bad[:12]:
             print("   ", b)
     else:
-        print("一致性检查全部通过（数据口径 / 传感器状态 / CSV 与 JSON 对齐）")
+        print("All consistency checks passed (data semantics / sensor status / CSV-JSON alignment)")
 
     with open(out, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -197,7 +197,7 @@ def main():
                         r.get("buzz_edges"), r.get("T"), r.get("RH"), r.get("LUX"),
                         r.get("EXT"), r.get("WBGT"), r.get("HI"), r.get("SL"),
                         r.get("ETA"), r.get("sim")])
-    print("\n[ok] 明细 -> %s" % out)
+    print("\n[ok] Details -> %s" % out)
     return 0 if not bad else 1
 
 

@@ -26,8 +26,8 @@ STATE = {
 }
 LOCK = threading.Lock()
 
-PAGE = """<!doctype html><html lang="zh"><head><meta charset="utf-8">
-<title>云端看板 · 过热预警节点</title>
+PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Cloud Dashboard · Overheat Warning Node</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--bg:#070a0f;--card:#101822;--fg:#e6edf3;--dim:#7f8b99;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--air:#4cc2ff}
@@ -45,28 +45,28 @@ h1{font-size:14px;letter-spacing:2px;color:var(--dim);margin:0 0 18px}
 canvas{width:100%;height:210px;display:block;margin-top:6px}
 .foot{color:var(--dim);font-size:12px;margin-top:14px}
 </style></head><body>
-<h1>CLOUD DASHBOARD · 过热预警节点 <span class="badge" id="link">连接中…</span></h1>
+<h1>CLOUD DASHBOARD · OVERHEAT WARNING NODE <span class="badge" id="link">Connecting…</span></h1>
 <div class="grid">
   <div class="card">
     <div><span class="big" id="t">--.-</span><span class="unit">°C</span></div>
-    <div class="foot">空气温度（AHT20）· 湿度 <b id="rh">--</b> % · 体感 <b id="cfz">--</b></div>
-    <div><span class="pill" id="mode">等待数据</span></div>
+    <div class="foot">Air Temp (AHT20) · Humidity <b id="rh">--</b> % · Comfort <b id="cfz">--</b></div>
+    <div><span class="pill" id="mode">Waiting for data</span></div>
     <canvas id="chart"></canvas>
-    <div class="foot" id="span">最近 0 点</div>
+    <div class="foot" id="span">Last 0 pts</div>
   </div>
   <div class="card">
     <div class="kv">
       <div><div class="k">WBGT</div><div class="v" id="wbgt">--</div></div>
-      <div><div class="k">热指数 HI</div><div class="v" id="hi">--</div></div>
-      <div><div class="k">露点</div><div class="v" id="dew">--</div></div>
-      <div><div class="k">气压 hPa</div><div class="v" id="p">--</div></div>
-      <div><div class="k">照度 lx</div><div class="v" id="lux">--</div></div>
-      <div><div class="k">升温速率</div><div class="v" id="sl">--</div></div>
-      <div><div class="k">预计越线</div><div class="v" id="eta">--</div></div>
-      <div><div class="k">接触探头</div><div class="v" id="ext">--</div></div>
+      <div><div class="k">Heat Index HI</div><div class="v" id="hi">--</div></div>
+      <div><div class="k">Dew Point</div><div class="v" id="dew">--</div></div>
+      <div><div class="k">Pressure hPa</div><div class="v" id="p">--</div></div>
+      <div><div class="k">Illuminance lx</div><div class="v" id="lux">--</div></div>
+      <div><div class="k">Heating Rate</div><div class="v" id="sl">--</div></div>
+      <div><div class="k">Predicted ETA</div><div class="v" id="eta">--</div></div>
+      <div><div class="k">Contact Probe</div><div class="v" id="ext">--</div></div>
     </div>
-    <div class="foot">传感器 <span id="sens">----</span></div>
-    <div class="foot">报文累计 <b id="cnt">0</b> 条 · 设备运行 <b id="up">--</b> s</div>
+    <div class="foot">Sensors <span id="sens">----</span></div>
+    <div class="foot">Messages <b id="cnt">0</b> · Uptime <b id="up">--</b> s</div>
   </div>
 </div>
 <script>
@@ -109,14 +109,14 @@ async function tick(){
     $('sens').textContent=d.sens||'----';
     $('cnt').textContent=s.count;$('up').textContent=d.up;
     const m=d.mode||'--';
-    const pill=$('mode');pill.textContent=(m==='FAIL')?'传感器故障':m;
+    const pill=$('mode');pill.textContent=(m==='FAIL')?'Sensor Fault':m;
     pill.style.background=(m==='ALARM')?'#4a1f1f':(m==='WARN'||m==='WARNING')?'#4a3a15':(m==='FAIL')?'#2f2140':'#15301c';
     pill.style.color=(m==='ALARM')?C.bad:(m==='WARN'||m==='WARNING')?C.warn:(m==='FAIL')?'#a371f7':C.ok;
-    $('link').textContent = s.connected ? '☁ 已连接 broker' : '☁ 断线';
+    $('link').textContent = s.connected ? '☁ Broker connected' : '☁ Disconnected';
     $('link').style.color = s.connected ? C.ok : C.bad;
     H=s.hist.map(p=>[p[0],p[1]]);draw();
-    $('span').textContent='最近 '+H.length+' 点（每条 5 s）';
-  }catch(e){ $('link').textContent='看板未连接'; $('link').style.color=C.bad; }
+    $('span').textContent='Last '+H.length+' pts (5 s interval)';
+  }catch(e){ $('link').textContent='Dashboard offline'; $('link').style.color=C.bad; }
 }
 fit();tick();setInterval(tick,2000);
 </script></body></html>"""
@@ -190,7 +190,7 @@ def main() -> int:
 
     threading.Thread(target=mqtt_worker, args=(args.broker,), daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
-    print(f"[ok] 云端看板 http://127.0.0.1:{args.port}  （Ctrl+C 退出）", flush=True)
+    print(f"[ok] Cloud dashboard http://127.0.0.1:{args.port}  (Ctrl+C to quit)", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

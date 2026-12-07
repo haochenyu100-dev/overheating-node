@@ -2,9 +2,9 @@
 
 // Board hosts its own AP so phones can connect directly. Whole page lives in flash; no internet or CDN required.
 static const char WEBUI_HTML[] PROGMEM = R"HTML(<!doctype html>
-<html lang="zh"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>过热预警节点</title>
+<title>Overheat Warning Node</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg">
 <meta name="theme-color" content="#0b0f14">
@@ -40,59 +40,59 @@ canvas{width:100%;height:170px;display:block}
 .seg b.on.off{background:#30363d;color:#e6edf3}
 .tag{font-size:10px;padding:1px 5px;border-radius:6px;background:#1d2733;color:#8b98a5;margin-left:4px;white-space:nowrap}
 </style></head><body>
-<h1>OVERHEAT NODE · 局域网直连 <span id="simtag" style="color:#d29922"></span></h1>
+<h1>OVERHEAT NODE · LAN Direct <span id="simtag" style="color:#d29922"></span></h1>
 
 <div class="card">
   <div><span class="big" id="air">--.-</span><span class="unit">°C</span></div>
-  <div class="sub">空气温度 · 探头 <b id="con">--.-</b> °C · 湿度 <b id="rh">--</b> %</div>
-  <div><span class="pill" id="pill">等待数据</span></div>
-  <div class="sub" id="sens" style="margin-top:10px;font-size:11px">传感器 --</div>
-  <div class="sub" id="netinfo" style="margin-top:6px;font-size:11px;line-height:1.5">固定入口 http://192.168.4.1 · 局域网IP 读取中…</div>
+  <div class="sub">Air Temp · Probe <b id="con">--.-</b> °C · RH <b id="rh">--</b> %</div>
+  <div><span class="pill" id="pill">Waiting for data</span></div>
+  <div class="sub" id="sens" style="margin-top:10px;font-size:11px">Sensors --</div>
+  <div class="sub" id="netinfo" style="margin-top:6px;font-size:11px;line-height:1.5">Fixed AP http://192.168.4.1 · LAN IP loading...</div>
 </div>
 
 <div class="card">
-  <div class="sub" style="margin:0">体感</div>
+  <div class="sub" style="margin:0">Thermal Comfort</div>
   <div style="display:flex;align-items:baseline;gap:10px;margin-top:6px">
     <span id="cfz" style="font-size:30px;font-weight:700">--</span>
-    <span class="sub" id="cfwhy" style="margin:0;font-size:12px">等待数据</span>
+    <span class="sub" id="cfwhy" style="margin:0;font-size:12px">Waiting for data</span>
   </div>
 </div>
 
 <div class="card">
   <div class="grid">
     <div><div class="k">WBGT</div><div class="v" id="wbgt">--</div></div>
-    <div><div class="k">热指数 HI</div><div class="v" id="hi">--</div></div>
-    <div><div class="k">露点</div><div class="v" id="dew">--</div></div>
-    <div><div class="k">照度</div><div class="v" id="lux">--</div></div>
-    <div><div class="k">升温速率</div><div class="v" id="sl">--</div></div>
-    <div><div class="k">预计越线</div><div class="v" id="eta">--</div></div>
+    <div><div class="k">Heat Index</div><div class="v" id="hi">--</div></div>
+    <div><div class="k">Dew Point</div><div class="v" id="dew">--</div></div>
+    <div><div class="k">Illuminance</div><div class="v" id="lux">--</div></div>
+    <div><div class="k">Warming Rate</div><div class="v" id="sl">--</div></div>
+    <div><div class="k">ETA to Threshold</div><div class="v" id="eta">--</div></div>
   </div>
 </div>
 
 <div class="card">
   <canvas id="c"></canvas>
   <div class="legend">
-    <span><span class="dot" style="background:var(--air)"></span>空气</span>
-    <span><span class="dot" style="background:var(--con)"></span>探头</span>
-    <span style="margin-left:auto" id="span">最近 10 分钟</span>
+    <span><span class="dot" style="background:var(--air)"></span>Air</span>
+    <span><span class="dot" style="background:var(--con)"></span>Probe</span>
+    <span style="margin-left:auto" id="span">Last 10 min</span>
   </div>
 </div>
 
 <div class="card">
-  <div class="k" style="margin-bottom:6px">执行器 · 设备控制</div>
-  <div id="acts"><div class="sub" style="margin:0;font-size:12px">等待数据</div></div>
+  <div class="k" style="margin-bottom:6px">Actuators · Device Control</div>
+  <div id="acts"><div class="sub" style="margin:0;font-size:12px">Waiting for data</div></div>
   <div class="sub" id="actnote" style="margin-top:9px;font-size:11px;line-height:1.6">--</div>
 </div>
 
-<button id="btnMute">切换蜂鸣器</button>
-<button id="btnPush">测试手机推送</button>
+<button id="btnMute">Toggle Buzzer</button>
+<button id="btnPush">Test Mobile Push</button>
 
 <details class="card" style="margin-top:10px">
-  <summary style="cursor:pointer;color:var(--dim);font-size:12px;font-weight:600;list-style:none">▸ 现场演示调试（脱机可用）</summary>
-  <div class="sub" style="font-size:11px;margin-top:8px;line-height:1.5">无需连电脑串口：手机直接切换模拟升温、故障注入 FAIL 或触发全渠道强告警。</div>
-  <button id="btnSim">模拟升温源：关闭（点我开启）</button>
-  <button id="btnInj">传感器故障注入：关闭（点我模拟掉线）</button>
-  <button id="btnPushAll" style="border-color:#5a2323;color:#ff9b96">全渠道强告警测试（含短信/语音）</button>
+  <summary style="cursor:pointer;color:var(--dim);font-size:12px;font-weight:600;list-style:none">▸ Live Demo &amp; Debug (Works Offline)</summary>
+  <div class="sub" style="font-size:11px;margin-top:8px;line-height:1.5">No serial connection needed: toggle simulated heating, sensor FAIL injection, or full-channel alarm tests directly from your phone.</div>
+  <button id="btnSim">Simulated Heating: OFF (Tap to Enable)</button>
+  <button id="btnInj">Sensor Fault Injection: OFF (Tap to Simulate Drop)</button>
+  <button id="btnPushAll" style="border-color:#5a2323;color:#ff9b96">Full-Channel Alarm Test (SMS / Voice)</button>
 </details>
 
 <script>
@@ -137,8 +137,8 @@ function draw(){
     cx.fillStyle=color; cx.font='9px system-ui';
     cx.fillText(label, w-cx.measureText(label).width-2, y-3);
   }
-  thr('预警 '+THW.toFixed(1), THW, '#d29922');
-  thr('报警 '+THA.toFixed(1), THA, '#f85149');
+  thr('WARN '+THW.toFixed(1), THW, '#d29922');
+  thr('ALARM '+THA.toFixed(1), THA, '#f85149');
 
   function line(arr,color){
     const n=arr.length; if(!n) return;
@@ -192,20 +192,20 @@ async function tick(){
     const p=$('pill'), m=d.mode||'--';
     // FAIL = air channel failed (not "room temp is fine"). Must use a distinct color from NORMAL,
     // otherwise a broken sensor would make the page look healthy.
-    p.textContent = (m==='FAIL') ? '传感器故障' : (d.t==null ? '无空气传感器' : m);
+    p.textContent = (m==='FAIL') ? 'SENSOR FAIL' : (d.t==null ? 'NO AIR SENSOR' : m);
     p.style.background = (m==='ALARM')?'#f85149':(m==='WARNING')?'#d29922'
                        :(m==='FAIL')?'#8957e5':(d.t==null?'#1d2733':'#2ea043');
     p.style.color = (d.t==null||d.mode==='NORMAL')?'#e6edf3':'#0b0f14';
 
     $('cfz').textContent = d.cfz || '--';
-    $('cfwhy').textContent = (d.dew==null?'露点 --':'露点 '+d.dew.toFixed(1)+' °C')
-      + ' · ' + (d.p==null?'气压 --':d.p.toFixed(0)+' hPa')
-      + ' · ' + (d.lux==null?'照度 --':d.lux.toFixed(0)+' lx');
-    $('simtag').textContent = d.sim ? '· 模拟数据' : '';
+    $('cfwhy').textContent = (d.dew==null?'Dew --':'Dew '+d.dew.toFixed(1)+' °C')
+      + ' · ' + (d.p==null?'Pressure --':d.p.toFixed(0)+' hPa')
+      + ' · ' + (d.lux==null?'Lux --':d.lux.toFixed(0)+' lx');
+    $('simtag').textContent = d.sim ? '· SIMULATED' : '';
     renderActs(d.act);
-    $('btnMute').textContent = d.mute ? '蜂鸣器：静音中（点我恢复）' : '蜂鸣器：会响（点我静音）';
-    $('btnSim').textContent  = d.sim  ? '模拟升温源：运行中 [SIM]（点我切回真实）' : '模拟升温源：关闭（点我开启）';
-    $('btnInj').textContent  = d.inj  ? '传感器故障注入：注入中（点我恢复正常）' : '传感器故障注入：关闭（点我模拟掉线）';
+    $('btnMute').textContent = d.mute ? 'Buzzer: MUTED (Tap to Unmute)' : 'Buzzer: ACTIVE (Tap to Mute)';
+    $('btnSim').textContent  = d.sim  ? 'Simulated Heating: ON [SIM] (Tap for Live)' : 'Simulated Heating: OFF (Tap to Enable)';
+    $('btnInj').textContent  = d.inj  ? 'Sensor Fault Injection: ACTIVE (Tap to Restore)' : 'Sensor Fault Injection: OFF (Tap to Simulate Drop)';
 
     if(typeof d.warn==='number') THW=d.warn;
     if(typeof d.alarm==='number') THA=d.alarm;
@@ -216,22 +216,22 @@ async function tick(){
         +(d.sens[i]==='1'?'●':'○')+' '+k+'</span>').join('')
         // Cloud status shown separately: it's an uplink status, not a sensor
         + '<span style="color:'+(d.mqtt==='online'?'#3fb950':'#4a545f')+'">'
-        + (d.mqtt==='online'?'☁ 云端已连':'☁ 云端离线') + '</span>';
+        + (d.mqtt==='online'?'☁ Cloud Online':'☁ Cloud Offline') + '</span>';
     }
     const ni=$('netinfo');
     if(ni){
       const ip=d.ip||'';
       const lanHtml=ip
         ? '<a href="http://'+ip+'" style="color:#4cc2ff;text-decoration:none">http://'+ip+'</a>'
-        : '<span style="color:#56606b">未连外网热点</span>';
-      ni.innerHTML='固定热点 <b style="color:#e6edf3">192.168.4.1</b> · 局域网 '+lanHtml
-        + (typeof d.ntf==='number' ? ' · 已推送 <b>'+d.ntf+'</b>' : '');
+        : '<span style="color:#56606b">No WAN Hotspot</span>';
+      ni.innerHTML='Fixed AP <b style="color:#e6edf3">192.168.4.1</b> · LAN '+lanHtml
+        + (typeof d.ntf==='number' ? ' · Sent <b>'+d.ntf+'</b>' : '');
     }
 
     A.push(d.t==null?null:d.t); C.push(d.ext==null?null:d.ext);
     if(A.length>CAP){A.shift();C.shift();}
     const secs=A.length;
-    $('span').textContent='最近 '+(secs<60?secs+' 秒':Math.floor(secs/60)+' 分 '+String(secs%60).padStart(2,'0')+' 秒');
+    $('span').textContent='Last '+(secs<60?secs+' s':Math.floor(secs/60)+' m '+String(secs%60).padStart(2,'0')+' s');
     draw();
   }catch(e){}
 }
@@ -242,7 +242,7 @@ async function tick(){
    and sends intent without deciding for the board.
    Interlock: turning fan/AC from AUTO to OFF during alarm returns locked and
    requires a second confirmation click. */
-const ACT_NAMES=['风扇','空调','除湿机','备用继电器'];
+const ACT_NAMES=['Fan','AC','Dehumidifier','Aux Relay'];
 const ACT_PINS=[18,21,3,10];
 let actPending={};
 async function actSet(i,m,confirm){
@@ -251,7 +251,7 @@ async function actSet(i,m,confirm){
     const r=await fetch('/act?i='+i+'&m='+m+(confirm?'&c=1':''));
     const j=await r.json();
     if(j.r==='locked'){
-      if(window.confirm('当前处于报警状态，关闭 '+ACT_NAMES[i]+' 会让人暴露在高温里，确定要强制关闭吗？')){
+      if(window.confirm('System is in ALARM state. Turning off '+ACT_NAMES[i]+' may expose occupants to high heat. Force OFF?')){
         await fetch('/act?i='+i+'&m='+m+'&c=1');
       }
     }
@@ -270,44 +270,44 @@ function renderActsFromCache(){
   box.innerHTML=a.map(s=>{
     const wired=s.e===1;
     const seg=[0,1,2].map(m=>{
-      const lab=['关','自动','开'][m];
+      const lab=['OFF','AUTO','ON'][m];
       const cls='seg-b'+(s.m===m?' on'+(m===0?' off':(m===1?' auto':'')):'');
       return '<b class="'+cls+'" onclick="actSet('+s.i+','+m+',0)">'+lab+'</b>';
     }).join('');
-    const st=(s.s?'已开':'已关');
+    const st=(s.s?'ON':'OFF');
     return '<div class="act"><span class="nm">'+ACT_NAMES[s.i]+'</span>'
       +'<span class="st" style="color:'+(s.s?'#3fb950':'#8b98a5')+'">'+st+' · G'+ACT_PINS[s.i]+'</span>'
       +'<div class="seg">'+seg+'</div>'
-      +(wired?'':'<span class="tag">预留</span>')
+      +(wired?'':'<span class="tag">Reserved</span>')
       +'</div>';
   }).join('');
   const anyWired=a.some(s=>s.e===1);
   $('actnote').innerHTML = anyWired
-    ? '执行器已接入（模拟）：上面显示的是真实引脚电平。'
-    : '执行器未安装：指令已下发到预留端口，界面显示的是引脚实际电平（当前全为低）。'
-      + '接上继电器模块即可驱动真实设备。';
+    ? 'Actuators connected (simulated): levels shown above reflect actual GPIO pin states.'
+    : 'Actuators not installed: commands are sent to reserved pins; display reflects actual GPIO levels (currently LOW). '
+      + 'Connect a relay module to drive real equipment.';
 }
 $('btnMute').onclick=async()=>{ try{ await fetch('/mute'); tick(); }catch(e){} };
 $('btnPush').onclick=async()=>{
   const b=$('btnPush');
-  b.textContent='正在发送测试推送…';
+  b.textContent='Sending test push...';
   try{
     const j=await (await fetch('/notify/test',{cache:'no-store'})).json();
-    b.textContent=j.queued ? '测试推送已入队（请看微信/App/邮箱）' : ('未启用推送 ('+(j.cfg||'off')+')');
-  }catch(e){ b.textContent='推送请求失败，点我重试'; }
-  setTimeout(()=>{ b.textContent='测试手机推送'; tick(); }, 3500);
+    b.textContent=j.queued ? 'Test push queued (check WeChat/App/Email)' : ('Push disabled ('+(j.cfg||'off')+')');
+  }catch(e){ b.textContent='Push request failed, tap to retry'; }
+  setTimeout(()=>{ b.textContent='Test Mobile Push'; tick(); }, 3500);
 };
 $('btnSim').onclick=async()=>{ try{ await fetch('/demo/sim',{cache:'no-store'}); tick(); }catch(e){} };
 $('btnInj').onclick=async()=>{ try{ await fetch('/demo/fail',{cache:'no-store'}); tick(); }catch(e){} };
 $('btnPushAll').onclick=async()=>{
-  if(!window.confirm('将触发全渠道告警测试（含短信与语音电话，会消耗 PushPlus 积分），确定发送吗？')) return;
+  if(!window.confirm('This will trigger a full-channel alarm test (including SMS and voice call, consuming PushPlus credits). Send anyway?')) return;
   const b=$('btnPushAll');
-  b.textContent='全渠道告警已入队发送…';
+  b.textContent='Full-channel alarm queued...';
   try{
     const j=await (await fetch('/notify/test?alarm=1',{cache:'no-store'})).json();
-    b.textContent=j.queued ? '已入队发送（注意接听语音/看短信）' : ('未启用推送 ('+(j.cfg||'off')+')');
-  }catch(e){ b.textContent='请求失败，点我重试'; }
-  setTimeout(()=>{ b.textContent='全渠道强告警测试（含短信/语音）'; tick(); }, 4500);
+    b.textContent=j.queued ? 'Queued (check voice call / SMS)' : ('Push disabled ('+(j.cfg||'off')+')');
+  }catch(e){ b.textContent='Request failed, tap to retry'; }
+  setTimeout(()=>{ b.textContent='Full-Channel Alarm Test (SMS / Voice)'; tick(); }, 4500);
 };
 
 // Board has no RTC: send local time so it can timestamp CSV rows with wall-clock time.
@@ -316,7 +316,7 @@ $('btnPushAll').onclick=async()=>{
   const r = await fetch('/time?e='+Math.floor(Date.now()/1000), {cache:'no-store'});
   const t = await r.text();
   const el = $('simtag');
-  if(el && t==='ok') el.textContent = (el.textContent?el.textContent+' ':'')+'· 时间已同步';
+  if(el && t==='ok') el.textContent = (el.textContent?el.textContent+' ':'')+'· Time Synced';
 }catch(e){} })();
 
 fit(); draw();

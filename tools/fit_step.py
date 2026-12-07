@@ -26,7 +26,7 @@ with open(f, encoding='utf-8') as fh:
         states.append(row[-1])
 
 if len(temps) < 60:
-    print('样本太少:', len(temps)); sys.exit(1)
+    print('Too few samples:', len(temps)); sys.exit(1)
 
 # Convert wall-clock timestamps to relative seconds; firmware millis resets on reboot, so wall clock is more reliable
 from datetime import datetime
@@ -34,7 +34,7 @@ t0 = datetime.strptime(ts[0], '%Y-%m-%d %H:%M:%S')
 x = np.array([(datetime.strptime(s, '%Y-%m-%d %H:%M:%S') - t0).total_seconds() for s in ts])
 y = np.array(temps)
 
-print('样本 %d 点，跨度 %.1f min，温度 %.2f -> %.2f C' % (len(y), x[-1] / 60, y[0], y[-1]))
+print('Samples: %d pts, span %.1f min, temp %.2f -> %.2f C' % (len(y), x[-1] / 60, y[0], y[-1]))
 
 # Use pre-immersion probe readings (in ambient room air) as T_inf rather than fitting it freely:
 # 3-parameter fitting over ~1.3 tau is ill-conditioned because T_inf and tau trade off against each other.
@@ -45,8 +45,8 @@ t_amb_meas = float(np.median(y[max(0, i_step - 30):i_step])) if i_step > 0 else 
 i0 = int(np.argmax(y))
 x = x[i0:] - x[i0]
 y = y[i0:]
-print('阶跃起点 %s，峰值 %.2f C，用于拟合 %d 点' % (ts[i0], y[0], len(y)))
-print('浸入前室温读数 %.2f C（作为 T_inf）' % t_amb_meas)
+print('Step start %s, peak %.2f C, fitting %d pts' % (ts[i0], y[0], len(y)))
+print('Pre-immersion ambient reading %.2f C (used as T_inf)' % t_amb_meas)
 
 # Grid search
 taus = np.linspace(60, 7200, 1200)          # 1 min .. 2 h
@@ -77,18 +77,18 @@ r2 = 1 - sse / ((y - y.mean()) ** 2).sum()
 rmse = float(np.sqrt(sse / len(y)))
 
 print()
-print('拟合结果（T_inf = 实测室温 %.2f C，单参数 tau）' % t_inf)
-print('  T0     (起始温度) = %.2f C' % (t_inf + A))
-print('  tau    (时间常数) = %.1f s = %.2f min' % (tau, tau / 60))
+print('Fit result (T_inf = measured ambient %.2f C, 1-param tau)' % t_inf)
+print('  T0     (initial temp)  = %.2f C' % (t_inf + A))
+print('  tau    (time constant) = %.1f s = %.2f min' % (tau, tau / 60))
 print('  R^2              = %.4f' % r2)
 print('  RMSE             = %.3f C' % rmse)
 print()
-print('即：每 %.1f min 与环境的温差减半（半衰期）' % (tau * np.log(2) / 60))
-print('   90%% 换热完成需要 %.0f min' % (2.3 * tau / 60))
+print('i.e.: delta-T halves every %.1f min (half-life)' % (tau * np.log(2) / 60))
+print('      90%% heat exchange completes in %.0f min' % (2.3 * tau / 60))
 
 if best is not None:
     b_sse, b_tau, b_inf, b_A = best
     print()
-    print('对照：三参数自由拟合 tau=%.1f min, T_inf=%.1f C（T_inf 顶到网格边界=%s）'
-          % (b_tau / 60, b_inf, '是' if b_inf > inf_g[-1] - 1e-6 else '否'))
+    print('Ref: 3-param free fit tau=%.1f min, T_inf=%.1f C (T_inf hit grid bound=%s)'
+          % (b_tau / 60, b_inf, 'yes' if b_inf > inf_g[-1] - 1e-6 else 'no'))
 

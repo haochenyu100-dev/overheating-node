@@ -49,4 +49,4 @@ except KeyboardInterrupt:
 finally:
     f.close()
     s.close()
-    print(f'[ok] {n} 行 -> {os.path.normpath(path)}')
+    print(f'[ok] {n} rows -> {os.path.normpath(path)}')
