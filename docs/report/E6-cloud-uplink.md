@@ -86,7 +86,7 @@ The board serves `/manifest.json`, `/icon.svg`, and `/sw.js` directly, allowing 
 
 **Root Cause**: `PubSubClient` defaults to a **256 B** packet buffer, whereas our JSON payload is ~**320 B**. `publish()` returned `false` **without printing any error**, which our code interpreted as a broken connection, triggering a reconnect loop: connect → publish fails → disconnect → reconnect.
 
-**Fix**: `setBufferSize(768)` (2× margin) and documented the pitfall in code comments.
+**Fix**: `setBufferSize(768)` (2× margin at E6; later raised to `1200` in v1.0 once actuator & push-notification telemetry fields were added to the JSON payload) and documented the pitfall in code comments.
 
 **Lesson**: Silent failures are harder to diagnose than crashes—every fallible call needs explicit counters or logs (`sent` / `fail` counters were added during this fix).
 

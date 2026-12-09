@@ -22,7 +22,7 @@ Included features: 3-page 0.96″ OLED local display, onboard Wi-Fi AP web dashb
 | Early Prediction | 10 min sliding-window OLS slope → time-to-threshold ETA | See `src/predictor.h`, ~10 min lead time (23 °C lower bound to prevent false alarms) |
 | Mobile Push Alerts | Dedicated FreeRTOS task on Core 0 (PushPlus / Webhook) | See `src/notify.h`; supports 5 tiered channels (WeChat / App / Email / SMS / Voice), zero blocking |
 | Local Alarms | Active buzzer (tiered cadence) + Red/Green LEDs | Fully non-blocking |
-| Local Display | 3-page OLED carousel + push-button page switch | Air / Comfort (Dew+P+T/RH+Lux) / Contact Probe |
+| Local Display | 3-page OLED carousel + push-button switch | `AHT20 AIR` / `HEAT STRESS` / `COMFORT` (short press toggles `DS18B20 PROBE` view) |
 | Web Dashboard | Onboard AP `OverheatNode` → http://192.168.4.1 | Real-time charts, threshold lines, sensor health |
 | Data Logging | LittleFS, one CSV row every 5 s, rotated by boot index | Web download / script export |
 | Simulation Mode | Synthetic temperature curve (5 min or 60 min period) | Verify the state machine without hardware (`SIM` tag shown on OLED/web/CSV) |
@@ -146,13 +146,14 @@ If any device reports `[FAIL]`, the firmware prints targeted troubleshooting hin
 
 ## 7. Usage
 
-### OLED Display (3 Pages, 4 s Auto-Rotation, Button Switch)
+### OLED Display (3-Page 4 s Auto-Rotation + Contact Probe Toggle)
 
-1. **AIR**: Large air temperature (°C), trend arrow, state (`NORMAL`/`WARNING`/`ALARM`), threshold progress bar + `LIM 27.0` (switches to `ETA x.xm` during early warning), and four status squares in the top-right corner indicating sensor health.
-2. **COMFORT**: Large comfort label (e.g., `MUGGY` / `DRY` / `HUMID`) + dew point / barometric pressure + bottom row `T/RH/LUX`.
-3. **HEAT STRESS**: WBGT / HI / Dew Point + bottom row `T/RH/LUX`.
+1. **AHT20 AIR**: Large air temperature (°C), trend arrow, state (`NORMAL`/`WARNING`/`ALARM`), threshold progress bar + `LIM 27.0` (switches to `ETA x.xm` during early warning), and four status squares in the top-right corner indicating sensor health.
+2. **HEAT STRESS**: WBGT / HI / Dew Point + bottom row `T/RH/LUX`.
+3. **COMFORT**: Large comfort label (e.g., `MUGGY` / `DRY` / `HUMID`) + dew point / barometric pressure + bottom row `T/RH/LUX`.
+4. **DS18B20 PROBE** (dedicated contact view via button short press; press again to resume 3-page air carousel): Waterproof probe temperature and status.
 
-Button: Short press switches page and locks it for 30 s; long press (3 s) toggles mute. `SIM` on the right side of the header indicates simulated data is active.
+Button: Short press toggles between the 3-page air carousel and the contact probe view; long press (3 s) toggles mute. `SIM` on the right side of the header indicates simulated data is active.
 
 ### Web Dashboard
 
@@ -259,18 +260,22 @@ Log format: `/log/bNNNN.csv` (`NNNN` is the boot index; reboots never overwrite 
 
 ```
 src/
-  main.cpp        Acquire → evaluate state → predict → output (OLED/web/buzzer/LED/log)
+  main.cpp        Acquire → evaluate state → predict → output (OLED/web/buzzer/LED/log/WDT)
   metrics.h       WBGT / Heat Index / Dew Point / Wet-bulb
   comfort.h       Dew-point thermal comfort classification
-  predictor.h     10 min sliding-window OLS slope + ETA countdown (with warmup/hysteresis guards)
+  predictor.h     10 min sliding-window OLS slope + ETA countdown (warmup/hysteresis/23 °C floor)
   ds18b20.h       DS18B20 driver (OneWire library, CRC + plausibility checks)
   ds1wire.h       Manual 1-Wire diagnostic tool (troubleshooting only; not used for readings)
   bmp280.h        Custom I2C driver for BMP280/BME280 (Bosch integer compensation)
   logger.h        LittleFS CSV logging + wall-clock sync + export
-  webui.h         Web dashboard (single-file HTML/JS embedded in firmware)
+  actuator.h      4-channel actuator abstraction (Fan/AC/Dehum/Relay + interlock & 5 min hold)
+  uplink.h        Non-blocking MQTT cloud uplink (AP+STA, LWT offline will, 1200 B buffer)
+  notify.h        Dedicated Core 0 FreeRTOS push-alert task (PushPlus 5 channels + Webhook)
+  pwa.h           Web App Manifest / SVG icon / Service Worker
+  webui.h         Web dashboard (single-file HTML/JS embedded in firmware + Field Demo Debug bar)
   sim_source.h    Simulated temperature source (heating/cooling cycle + noise)
-tools/            Capture / fitting / replay / soak / export scripts (see docs/report/README.md)
-docs/report/      Experiment records & evidence ledger (E1 step response, E2 predictor replay, evidence.md)
+tools/            Capture / fitting / replay / soak / export / MQTT dashboard scripts
+docs/report/      Experiment records & evidence ledger (E1–E6, evidence.md, figures, raw CSVs)
 docs/hardware/    Wiring guide and breadboard continuity test
 docs/STATUS.md    Development log: progress, pitfalls, next steps
 data/             Measured data (CSVs/plots; some gitignored)
@@ -284,6 +289,10 @@ data/             Measured data (CSVs/plots; some gitignored)
 |---|---|---|
 | [E1 Step Response](docs/report/E1-step-response.md) | 24 min natural cooling of hot water measured with DS18B20; first-order model fit | τ = 38.9 min, R² = 0.9977, RMSE = 0.31 °C (proves first-order model fits real thermal processes well) |
 | [E2 Predictor Replay](docs/report/E2-predictor-replay.md) | Replay predictor on RC curve family + real cup curve | τ = 30/60 min gives 13.0–13.7 min lead time; exposed 3 defects (high slope threshold missing large τ, sample-count vs. time window, cold-start false alarms), all fixed |
+| [E3 Stability Soak](docs/report/E3-stability.md) | Unattended continuous soak + LittleFS logging & wall-clock sync | Zero unexpected resets, zero dropped samples, stable cadence and wall-clock reconstruction |
+| [E4 Air Thermal Inertia](docs/report/E4-air-thermal.md) | Continuous indoor air-channel monitoring | Smooth temperature/comfort tracking; dew-point and barometric noise within datasheet specs |
+| [E5 Fail-Safe & Watchdog](docs/report/E5-failsafe.md) | Air-channel dropout fault injection (30 s) + 25 s WDT stall test | Enters `FAIL` with audio-visual alert at 30 s; hardware `TASK_WDT` reset recovers at 20 s |
+| [E6 Cloud Uplink](docs/report/E6-cloud-uplink.md) | Same-window comparison of local serial CSV vs. MQTT cloud stream | Max deviation **0.0000 °C** (temp), 0.05 % (RH), 0.05 hPa (pressure) — true single-source telemetry |
 | [evidence.md](docs/report/evidence.md) | Claim → Evidence → Location ledger + defense Q&A | Clearly separates "real measurements" from "synthetic data" |
 
 Regenerate all report figures and data copies in one command: `python tools/make_report_assets.py`

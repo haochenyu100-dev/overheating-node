@@ -16,8 +16,12 @@
 | DS18B20 DQ | **G6** | `PIN_DS18B20` | 10 kΩ pull-up to 3V3 (installed, ROM=`284F3DDC`) |
 | Active Buzzer | **G7** | `PIN_BUZZER` | Active-HIGH trigger |
 | Button | **G17** | `PIN_BTN` | Other side to GND, `INPUT_PULLUP` |
-| LED 1 | **G15** | — | 110 Ω in series |
-| LED 2 | **G16** | — | 110 Ω in series |
+| Red LED | **G15** | `PIN_LED_R` | 110 Ω in series; warning/alarm |
+| Green LED | **G16** | `PIN_LED_G` | 110 Ω in series; system status |
+| Fan Actuator (Reserved) | **G18** | `actuator.h` | `AUTO`: ON at `WARNING`, 5 min hold on recovery |
+| AC Actuator (Reserved) | **G21** | `actuator.h` | `AUTO`: ON at `ALARM` only |
+| Dehumidifier (Reserved) | **G3** | `actuator.h` | `AUTO`: ON when dew point ≥ 20 °C & slope > 0.02 °C/min |
+| Aux Relay (Reserved) | **G10** | `actuator.h` | Manual override, reserved for external loads |
 
 **Do NOT use**: G19/G20 (USB), G0/G45/G46 (strapping pins; pulling low prevents boot), G33–G37 (used by PSRAM).
 
