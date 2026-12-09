@@ -22,7 +22,7 @@ Included features: 3-page 0.96″ OLED local display, onboard Wi-Fi AP web dashb
 | Early Prediction | 10 min sliding-window OLS slope → time-to-threshold ETA | See `src/predictor.h`, ~10 min lead time (23 °C lower bound to prevent false alarms) |
 | Mobile Push Alerts | Dedicated FreeRTOS task on Core 0 (PushPlus / Webhook) | See `src/notify.h`; supports 5 tiered channels (WeChat / App / Email / SMS / Voice), zero blocking |
 | Local Alarms | Active buzzer (tiered cadence) + Red/Green LEDs | Fully non-blocking |
-| Local Display | 3-page OLED carousel + push-button page switch | Air / Comfort / Heat Stress |
+| Local Display | 3-page OLED carousel + push-button page switch | Air / Comfort (Dew+P+T/RH+Lux) / Contact Probe |
 | Web Dashboard | Onboard AP `OverheatNode` → http://192.168.4.1 | Real-time charts, threshold lines, sensor health |
 | Data Logging | LittleFS, one CSV row every 5 s, rotated by boot index | Web download / script export |
 | Simulation Mode | Synthetic temperature curve (5 min or 60 min period) | Verify the state machine without hardware (`SIM` tag shown on OLED/web/CSV) |
@@ -37,20 +37,21 @@ Included features: 3-page 0.96″ OLED local display, onboard Wi-Fi AP web dashb
 
 ---
 
-## 2. Bill of Materials
+## 2. Bill of Materials (Final In-Board Active Modules: 74.93 CNY)
 
-| Component | Model | Qty | Notes |
-|---|---|---|---|
-| MCU | ESP32-S3-DevKitC-1 **N16R8** | 1 | 16 MB flash + 8 MB PSRAM; onboard USB port via **CH340** UART bridge |
-| Temp & Humidity | AHT20 (+ onboard BMP280) | 1 | I2C `0x38` / `0x77` |
-| Illuminance | GY-302 (BH1750) | 1 | I2C `0x23` |
-| Display | 0.96″ OLED 128×64 I2C | 1 | Silkscreen `GND VCC SCL SDA`, **verified SSD1306 (`0x3C`)** |
-| Temp Probe | DS18B20 waterproof probe | 1 | Liquid/surface measurement, display only |
-| Buzzer | Active buzzer module | 1 | Active-HIGH trigger |
-| LEDs | Green ×1, Red ×1 | 2 | **Must use 110 Ω–1 kΩ current-limiting resistors in series** |
-| Button | Tactile push-button | 1 | One leg to G17, other to GND, internal pull-up |
-| Resistors | 10 kΩ ×1 (DS18B20 pull-up), 110 Ω ×2 (LEDs) | — | 220 Ω or 1 kΩ also works if 110 Ω is unavailable |
-| Misc | Breadboards ×2, jumper wires | — | **Female jumper headers do not fit breadboard holes**; module pins ↔ board pins must connect directly or via male headers |
+> Prices below reflect actual paid receipts for the finalized working modules on the board. Three mid-project casualties—an un-soldered BH1750 (8.61 CNY, refunded), an intermittent SHT40 (15.84 CNY, refunded), and a 0.5 m bare-lead DS18B20 probe #1 (6.39 CNY, failed after 77.5 °C hot-water testing, not refunded)—are excluded from the final hardware cost.
+
+| Component | Model | Qty | Paid (CNY) | Notes |
+|---|---|---|---|---|
+| MCU | ESP32-S3-DevKitC-1 **N16R8** (pre-soldered) | 1 | 38.62 | 16 MB flash + 8 MB PSRAM; onboard **CH340** UART0 |
+| Display | 0.96″ OLED 128×64 I2C (white) | 1 | 10.55 | 4-pin `GND VCC SCL SDA`, **SSD1306 (`0x3C`)** |
+| Temp & Humidity | AHT20 + onboard BMP280 (bent headers) | 1 | 8.60 | I2C `0x38` / `0x77`; replaced refunded SHT40 |
+| Illuminance | GY-302 BH1750 (pre-soldered) | 1 | 6.59 | I2C `0x23`; replaced refunded un-soldered unit |
+| Temp Probe | DS18B20 waterproof 1 m + terminal adapter | 1 | 6.00 | Contact/liquid channel only; replaced failed probe #1 |
+| Buzzer | Active buzzer module | 1 | 3.39 | Active-HIGH trigger on `G7` |
+| Button | 6×6×6 mm tactile push-button (5-pack) | 1 pk | 1.18 | One leg to `G17`, other to `GND`, internal pull-up |
+| **Active Subtotal** | **7 In-Board Modules** | **—** | **74.93** | **Excludes refunded/failed units; ~15 CNY lab passives** |
+| Lab Passives | 830-pt breadboard, jumpers, Red/Green LEDs, 110 Ω ×2, 10 kΩ ×1, USB-C | 1 set | ~15.00 | Reusable lab consumables; **110 Ω LED resistors mandatory** |
 
 ---
 
