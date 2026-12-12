@@ -1264,6 +1264,7 @@ void setup() {
   });
   http.on("/demo/sim", [](){                        // Offline demo: toggle simulated warming source (same as serial 's')
     g_sim_on = !g_sim_on;
+    if (g_sim_on) g_sim_src.reset(millis());        // Always start smoothly from 24.0 C
     g_pred.reset();
     g_pred_active = false;
     Serial.printf("[sim] %s (via web demo bar, prediction window cleared)\n",
@@ -1327,6 +1328,7 @@ void loop() {
     int c = Serial.read();
     if (c == 's' || c == 'S') {
       g_sim_on = !g_sim_on;
+      if (g_sim_on) g_sim_src.reset(millis());      // Always start smoothly from 24.0 C
       // Switching data sources must clear the prediction window: a 25-min test on 2026-10-26 showed
       // 6-10 min of simulated points remained after turning sim off, causing a quiet 23.8 C room
       // to report "ETA 8.2 min to 27.0 C" — a misleading false pre-warning from stale data.

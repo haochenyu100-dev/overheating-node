@@ -18,9 +18,12 @@ struct SimSource {
   float rh  = 60.0f;
   float lux = 100.0f;
   uint32_t period_ms = 300000;   // 5-min full heating/cooling cycle
+  uint32_t start_ms  = 0;        // Phase anchor so every SIM run starts smoothly at 24.0 C
+
+  void reset(uint32_t now) { start_ms = now; }
 
   void update(uint32_t now) {
-    float ph    = (float)(now % period_ms) / (float)period_ms;   // 0..1
+    float ph    = (float)((now - start_ms) % period_ms) / (float)period_ms;   // 0..1 from toggle time
     float drive = 0.5f - 0.5f * cosf(ph * 2.0f * PI);            // Smooth 0..1..0
 
     t   = 24.0f + 7.5f * drive;
