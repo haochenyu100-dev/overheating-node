@@ -217,7 +217,7 @@ static bool notify_deliver_pushplus_list(const char* channels_csv,
     } else {
       Serial.printf("[notify] PushPlus[%s] send failed (HTTP %d)\n", ch, code);
     }
-    if (*p) vTaskDelay(pdMS_TO_TICKS(250));
+    if (*p) vTaskDelay(pdMS_TO_TICKS(1000));   // 1 s spacing on Core 0 to respect PushPlus API burst limit
   }
   return any_ok;
 }
