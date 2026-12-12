@@ -509,22 +509,29 @@ static void read_ds18b20() {
                       (unsigned long)g_ds_bad_total, g_ds_err);
       if (++g_ds_fail >= 3) {
         t_ds = NAN;
-        if (g_ds_fail == 3)
-          Serial.println("[ds] 3 consecutive read failures, marked offline (loose wire / missing 10k pull-up / bad probe)");
-      }
-      if (g_ds_fail >= 10 && millis() - g_ds_reinit_ms > 60000) {
-        g_ds_reinit_ms = millis();
-        Serial.println("[ds] 10 consecutive failures, reinitializing bus");
-        init_ds18b20();
+        st.ds_ok = false;            // Mark offline so OLED square & WebUI dot turn off immediately
         g_ds_fail = 0;
+        g_ds_pending = false;
+        Serial.println("[ds] 3 consecutive read failures, marked offline (loose wire / missing 10k pull-up / bad probe)");
+        return;
       }
     }
   }
 
   // 2) No pending conversion -> start next one immediately (a few ms), fetched after 375 ms above
   if (!g_ds_pending && st.ds_ok) {
-    g_ds_pending = ds_lib_start_convert(g_ds_pin);
-    g_ds_conv_ms = millis();
+    if (ds_lib_start_convert(g_ds_pin)) {
+      g_ds_pending = true;
+      g_ds_conv_ms = millis();
+    } else {
+      g_ds_bad_total++;
+      if (++g_ds_fail >= 3) {
+        t_ds = NAN;
+        st.ds_ok = false;            // Catch hot-unplug where 1-Wire reset fails before fetch
+        g_ds_fail = 0;
+        Serial.println("[ds] 3 consecutive start-convert failures, marked offline (hot-unplugged / loose wire)");
+      }
+    }
   }
 }
 
