@@ -92,6 +92,8 @@ static int           g_ntf_last_code = 0;
 static NotifyMsg     g_ntf_rx_msg;
 static char          g_ntf_etitle[192];
 static char          g_ntf_ebody[768];
+static char          g_ntf_ctitle[192];
+static char          g_ntf_cbody[768];
 static char          g_ntf_payload[1200];
 
 // State tracking (accessed only from Core 1 loop(), no lock needed)
@@ -166,6 +168,17 @@ static bool notify_http_post_json(const char* url, const char* json_body,
   return (code >= 200 && code < 300);
 }
 
+// Carrier-safe sanitizer for SMS/Voice gateways (China telecom templates often reject [] brackets)
+static void notify_strip_brackets(char* dst, size_t dst_sz, const char* src) {
+  size_t j = 0;
+  for (size_t i = 0; src[i] != '\0' && j + 1 < dst_sz; i++) {
+    char c = src[i];
+    if (c == '[' || c == ']') continue;
+    dst[j++] = c;
+  }
+  dst[j] = '\0';
+}
+
 // Split comma-separated channel list and send via PushPlus one by one (e.g. "wechat,app,mail,extension")
 static bool notify_deliver_pushplus_list(const char* channels_csv,
                                          const char* etitle, const char* ebody,
@@ -182,9 +195,18 @@ static bool notify_deliver_pushplus_list(const char* channels_csv,
     while (*p && *p != ',') p++;
     if (!ch[0]) continue;
 
-    snprintf(g_ntf_payload, sizeof(g_ntf_payload),
-             "{\"token\":\"%s\",\"channel\":\"%s\",\"title\":\"%s\",\"content\":\"%s\",\"template\":\"txt\"}",
-             PUSHPLUS_TOKEN, ch, etitle, ebody);
+    bool is_telecom = (strcmp(ch, "sms") == 0 || strcmp(ch, "voice") == 0);
+    if (is_telecom) {
+      notify_strip_brackets(g_ntf_ctitle, sizeof(g_ntf_ctitle), etitle);
+      notify_strip_brackets(g_ntf_cbody,  sizeof(g_ntf_cbody),  ebody);
+      snprintf(g_ntf_payload, sizeof(g_ntf_payload),
+               "{\"token\":\"%s\",\"channel\":\"%s\",\"title\":\"%s\",\"content\":\"%s\",\"template\":\"txt\"}",
+               PUSHPLUS_TOKEN, ch, g_ntf_ctitle, g_ntf_cbody);
+    } else {
+      snprintf(g_ntf_payload, sizeof(g_ntf_payload),
+               "{\"token\":\"%s\",\"channel\":\"%s\",\"title\":\"%s\",\"content\":\"%s\",\"template\":\"txt\"}",
+               PUSHPLUS_TOKEN, ch, etitle, ebody);
+    }
     int code = 0;
     char snip[96] = {0};
     bool ok = notify_http_post_json("https://www.pushplus.plus/send", g_ntf_payload, &code, snip, sizeof(snip));
